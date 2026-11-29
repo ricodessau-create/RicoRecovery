@@ -39,9 +39,9 @@ public sealed class LostPartitionScanner
 
         var table = await PartitionTableReader.ReadAsync(source, cancellationToken).ConfigureAwait(false);
 
-        foreach (var warning in table.Warnings)
+        foreach (var tableWarning in table.Warnings)
         {
-            warnings.Add(warning);
+            warnings.Add(tableWarning);
         }
 
         for (long chunkStart = 0; chunkStart < source.Length; chunkStart += ChunkBytes)
@@ -54,15 +54,15 @@ public sealed class LostPartitionScanner
 
             if (data is null)
             {
-                var warning = $"Der Bereich ab Offset {chunkStart} ist nicht lesbar und wurde übersprungen.";
-                warnings.Add(warning);
-                await LogAsync("Warnung", warning, cancellationToken).ConfigureAwait(false);
+                var unreadable = $"Der Bereich ab Offset {chunkStart} ist nicht lesbar und wurde übersprungen.";
+                warnings.Add(unreadable);
+                await LogAsync("Warnung", unreadable, cancellationToken).ConfigureAwait(false);
             }
             else
             {
                 foreach (var candidate in FindCandidates(data, chunkStart, chunkEnd, sectorSize))
                 {
-                    if (found.Any(partition => candidate >= partition.StartOffset && candidate < partition.StartOffset + partition.Length))
+                    if (found.Any(existing => candidate >= existing.StartOffset && candidate < existing.StartOffset + existing.Length))
                     {
                         continue;
                     }
@@ -110,7 +110,7 @@ public sealed class LostPartitionScanner
         var length = info.TotalBytes + (info.Type == FileSystemType.Ntfs ? source.SectorSize : 0);
         length = Math.Min(length, source.Length - offset);
 
-        var listed = table.Partitions.Any(partition => partition.StartOffset == offset);
+        var listed = table.Partitions.Any(entry => entry.StartOffset == offset);
         var note = listed
             ? "Die Partition ist in der Partitionstabelle eingetragen."
             : "Die Partition fehlt in der Partitionstabelle, Grenzen aus der Dateisystemgröße abgeleitet.";
