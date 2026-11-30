@@ -1,0 +1,248 @@
+using System.Security.Cryptography;
+using RicoRecovery.Core.Abstractions;
+using RicoRecovery.Core.Models;
+using RicoRecovery.Core.Safety;
+using RicoRecovery.FileSystems;
+using RicoRecovery.Recovery.Carving;
+
+namespace RicoRecovery.Recovery.Restore;
+
+public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = null)
+{
+    public async Task<RecoveryReport> RecoverAsync(
+        IBlockSource source,
+        IReadOnlyList<RecoveryItem> items,
+        RecoveryOptions options,
+        IProgress<ScanProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.DestinationDirectory);
+
+        var results = new List<RecoveryFileResult>();
+        var selected = new List<RecoveryItem>();
+
+        foreach (var item in items.Where(candidate => !candidate.Entry.IsDirectory))
+        {
+            var reason = ExclusionReason(item, options);
+
+            if (reason is null)
+            {
+                selected.Add(item);
+            }
+            else
+            {
+                results.Add(new RecoveryFileResult(item.Entry.Path, null, RecoveryOutcome.SkippedExcluded, 0, 0, null, reason));
+            }
+        }
+
+        var totalBytes = selected.Sum(item => item.Entry.Size);
+        var safety = advisor.EvaluateDestination(options.DestinationDirectory, options.SourceDiskIndices, options.SourcePath, totalBytes);
+
+        if (!safety.CanProceed(options.AcknowledgedCodes))
+        {
+            var messages = safety.Findings
+                .Where(finding => finding.Severity == SafetySeverity.Block
+                    || (finding.RequiresAcknowledgement && !options.AcknowledgedCodes.Contains(finding.Code)))
+                .Select(finding => finding.Message);
+
+            throw new InvalidOperationException(string.Join(' ', messages));
+        }
+
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.DestinationDirectory));
+        Directory.CreateDirectory(root);
+
+        await LogAsync("Info", $"Wiederherstellung gestartet: {selected.Count} Dateien, {totalBytes} Bytes, Ziel {root}.", cancellationToken).ConfigureAwait(false);
+
+        var tracker = new ScanProgressTracker(totalBytes);
+        var duplicates = new DuplicateIndex();
+        long written = 0;
+
+        foreach (var item in selected)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var result = await WriteOneAsync(source, item.Entry, root, options, duplicates, cancellationToken).ConfigureAwait(false);
+            results.Add(result);
+
+            if (result.Outcome is RecoveryOutcome.Recovered or RecoveryOutcome.RecoveredWithErrors)
+            {
+                written += result.BytesWritten;
+                tracker.RegisterFile();
+            }
+
+            tracker.Advance(item.Entry.Size);
+            progress?.Report(tracker.Snapshot());
+
+            await LogAsync(
+                result.Outcome == RecoveryOutcome.Failed ? "Fehler" : result.Outcome == RecoveryOutcome.RecoveredWithErrors ? "Warnung" : "Info",
+                $"{result.SourcePath}: {result.Message}",
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        var recovered = results.Count(result => result.Outcome is RecoveryOutcome.Recovered or RecoveryOutcome.RecoveredWithErrors);
+        var failed = results.Count(result => result.Outcome == RecoveryOutcome.Failed);
+        var skipped = results.Count(result => result.Outcome is RecoveryOutcome.SkippedDuplicate or RecoveryOutcome.SkippedExcluded);
+
+        await LogAsync("Info", $"Wiederherstellung beendet: {recovered} wiederhergestellt, {failed} fehlgeschlagen, {skipped} übersprungen.", cancellationToken).ConfigureAwait(false);
+
+        return new RecoveryReport(results, written, recovered, failed, skipped);
+    }
+
+    private static string? ExclusionReason(RecoveryItem item, RecoveryOptions options) => item.Assessment.Status switch
+    {
+        RecoverabilityStatus.NotReconstructable => "Nicht rekonstruierbar, von der Wiederherstellung ausgeschlossen.",
+        RecoverabilityStatus.PartiallyDamaged when !options.IncludePartiallyDamaged => "Teilweise beschädigt, nicht einbezogen.",
+        _ => null
+    };
+
+    private static async Task<RecoveryFileResult> WriteOneAsync(
+        IBlockSource source,
+        FileSystemEntry entry,
+        string root,
+        RecoveryOptions options,
+        DuplicateIndex duplicates,
+        CancellationToken cancellationToken)
+    {
+        string target;
+
+        try
+        {
+            var relative = RecoveryPathBuilder.BuildRelativePath(entry, options.PreserveStructure);
+            target = Path.GetFullPath(Path.Combine(root, relative));
+
+            if (!target.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return Failed(entry, "Der Zielpfad liegt außerhalb des Zielordners.");
+            }
+
+            target = MakeUnique(target);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return Failed(entry, "Der Zielpfad ist ungültig: " + exception.Message);
+        }
+
+        try
+        {
+            ContentCopyResult copy;
+            string? hashText;
+
+            await using (var file = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous))
+            {
+                using var hash = options.ComputeHash || options.SkipDuplicates
+                    ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256)
+                    : null;
+                var tee = new TeeHashStream(file, hash);
+
+                copy = await EntryContentReader.CopyToAsync(source, entry, tee, cancellationToken).ConfigureAwait(false);
+                await file.FlushAsync(cancellationToken).ConfigureAwait(false);
+                hashText = hash is null ? null : Convert.ToHexString(hash.GetHashAndReset());
+            }
+
+            if (entry.Modified is { } modified)
+            {
+                try
+                {
+                    File.SetLastWriteTimeUtc(target, modified.UtcDateTime);
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                }
+            }
+
+            if (options.SkipDuplicates && hashText is not null && entry.Size > 0)
+            {
+                var existing = duplicates.Register(hashText, target);
+
+                if (existing is not null)
+                {
+                    TryDelete(target);
+
+                    return new RecoveryFileResult(
+                        entry.Path,
+                        null,
+                        RecoveryOutcome.SkippedDuplicate,
+                        0,
+                        copy.UnreadableBytes,
+                        hashText,
+                        $"Inhaltsgleich mit {existing}, nicht erneut gespeichert.");
+                }
+            }
+
+            var complete = copy.BytesWritten >= entry.Size && copy.UnreadableBytes == 0;
+            var message = complete
+                ? "Wiederhergestellt."
+                : copy.UnreadableBytes > 0
+                    ? $"Wiederhergestellt, {copy.UnreadableBytes} Bytes waren nicht lesbar und sind mit Nullen gefüllt."
+                    : $"Nur {copy.BytesWritten} von {entry.Size} Bytes standen zur Verfügung.";
+
+            return new RecoveryFileResult(
+                entry.Path,
+                target,
+                complete ? RecoveryOutcome.Recovered : RecoveryOutcome.RecoveredWithErrors,
+                copy.BytesWritten,
+                copy.UnreadableBytes,
+                options.ComputeHash ? hashText : null,
+                message);
+        }
+        catch (OperationCanceledException)
+        {
+            TryDelete(target);
+
+            throw;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            TryDelete(target);
+
+            return Failed(entry, "Schreiben fehlgeschlagen: " + exception.Message);
+        }
+    }
+
+    private static RecoveryFileResult Failed(FileSystemEntry entry, string message) =>
+        new(entry.Path, null, RecoveryOutcome.Failed, 0, 0, null, message);
+
+    private static string MakeUnique(string path)
+    {
+        if (!File.Exists(path) && !Directory.Exists(path))
+        {
+            return path;
+        }
+
+        var directory = Path.GetDirectoryName(path)!;
+        var stem = Path.GetFileNameWithoutExtension(path);
+        var extension = Path.GetExtension(path);
+
+        for (var number = 2; number < 10_000; number++)
+        {
+            var candidate = Path.Combine(directory, $"{stem} ({number}){extension}");
+
+            if (!File.Exists(candidate) && !Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new IOException("Es wurde kein freier Dateiname gefunden.");
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private Task LogAsync(string level, string message, CancellationToken cancellationToken) =>
+        logger is null
+            ? Task.CompletedTask
+            : logger.WriteAsync(new ScanLogEntry(DateTimeOffset.Now, level, message), cancellationToken);
+}
