@@ -6,5 +6,6 @@
     <ProjectReference Include="..\RicoRecovery.Core\RicoRecovery.Core.csproj" />
     <ProjectReference Include="..\RicoRecovery.Storage\RicoRecovery.Storage.csproj" />
     <ProjectReference Include="..\RicoRecovery.FileSystems\RicoRecovery.FileSystems.csproj" />
+    <ProjectReference Include="..\RicoRecovery.Infrastructure\RicoRecovery.Infrastructure.csproj" />
   </ItemGroup>
 </Project>
