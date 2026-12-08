@@ -31,7 +31,9 @@ public sealed class XamlResourceTests
             .Where(element => element.Name.LocalName == "Style" && element.Attribute("x:Key") is null)
             .Select(element => (string?)element.Attribute("TargetType"))
             .ToHashSet(StringComparer.Ordinal);
-        Assert.Contains("{http://schemas.microsoft.com/winfx/2006/xaml/presentation}ProgressBar", implicitStyles);
+        Assert.Contains("ProgressBar", implicitStyles);
+        Assert.Contains("ScrollBar", implicitStyles);
+        Assert.Contains("ToolTip", implicitStyles);
     }
 
     [Fact]
