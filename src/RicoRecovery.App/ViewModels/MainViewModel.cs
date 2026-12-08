@@ -1,21 +1,156 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Reflection;
+using RicoRecovery.App.Mvvm;
+using RicoRecovery.App.Services;
+using RicoRecovery.Core.Formatting;
 
 namespace RicoRecovery.App.ViewModels;
 
-public sealed class MainViewModel
+public sealed class MainViewModel : ObservableObject
 {
-    public string ProductName => "RicoRecovery";
+    private const string NotAvailable = "Diese Ansicht folgt im nächsten Entwicklungsschritt.";
+
+    private readonly AppServices services;
+    private readonly AppState state;
+    private readonly Dictionary<PageId, PageViewModel> pages = [];
+    private readonly NavigationItemViewModel methodsItem;
+    private readonly NavigationItemViewModel progressItem;
+    private readonly bool isAdministrator;
+    private PageViewModel currentPage;
+    private bool suppress;
+
+    public MainViewModel(AppServices services, AppState state)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(state);
+
+        this.services = services;
+        this.state = state;
+        isAdministrator = services.Topology.IsAdministrator;
+
+        methodsItem = new NavigationItemViewModel(PageId.ScanMethods, "Scanverfahren", "\uE721", false, "Wähle zuerst einen Datenträger.");
+        progressItem = new NavigationItemViewModel(PageId.ScanProgress, "Scanfortschritt", "\uE916", false, "Es wurde noch kein Scan gestartet.");
+
+        NavigationItems =
+        [
+            new NavigationItemViewModel(PageId.Home, "Startseite", "\uE80F", true),
+            new NavigationItemViewModel(PageId.DiskSelection, "Datenträgerauswahl", "\uEDA2", true),
+            methodsItem,
+            progressItem,
+            new NavigationItemViewModel(PageId.FoundFiles, "Gefundene Dateien", "\uE8A5", false, NotAvailable),
+            new NavigationItemViewModel(PageId.Preview, "Dateivorschau", "\uE7B3", false, NotAvailable),
+            new NavigationItemViewModel(PageId.Recovery, "Wiederherstellung", "\uE8B7", false, NotAvailable),
+            new NavigationItemViewModel(PageId.Images, "Datenträgerabbilder", "\uE8C8", false, NotAvailable),
+            new NavigationItemViewModel(PageId.Logs, "Scanprotokolle", "\uE8FD", false, NotAvailable)
+        ];
+
+        SettingsItems = [new NavigationItemViewModel(PageId.Settings, "Einstellungen", "\uE713", false, NotAvailable)];
+
+        foreach (var item in NavigationItems.Concat(SettingsItems))
+        {
+            item.PropertyChanged += OnItemChanged;
+        }
+
+        state.NavigationRequested += NavigateTo;
+        state.PropertyChanged += OnStateChanged;
+
+        currentPage = GetPage(PageId.Home)!;
+        NavigateTo(PageId.Home);
+        UpdateAvailability();
+    }
+
+    public ObservableCollection<NavigationItemViewModel> NavigationItems { get; }
+
+    public ObservableCollection<NavigationItemViewModel> SettingsItems { get; }
+
+    public PageViewModel CurrentPage
+    {
+        get => currentPage;
+        private set => SetProperty(ref currentPage, value);
+    }
 
     public string VersionText =>
         $"Version {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0"}";
 
-    public string Tagline => "Datenrettung für Windows 10 und Windows 11";
+    public string SourceText => state.Source is null
+        ? "Keine Quelle gewählt"
+        : $"Quelle: {state.Source.DisplayName} ({SizeFormatter.Format(state.Source.Length)})";
 
-    public IReadOnlyList<string> SafetyPrinciples { get; } =
-    [
-        "Originaldatenträger werden ausschließlich lesend geöffnet.",
-        "Wiederhergestellte Dateien werden niemals auf dem Quelldatenträger gespeichert.",
-        "Bei SSDs können TRIM und Garbage Collection gelöschte Daten bereits unwiederbringlich entfernt haben.",
-        "Eine erfolgreiche Wiederherstellung wird nie garantiert."
-    ];
+    public string ActionText => state.StatusText;
+
+    public string AdminText => isAdministrator ? "Administratorrechte: aktiv" : "Administratorrechte: nicht aktiv";
+
+    private void NavigateTo(PageId page)
+    {
+        var target = GetPage(page);
+
+        if (target is null)
+        {
+            return;
+        }
+
+        suppress = true;
+
+        foreach (var item in NavigationItems.Concat(SettingsItems))
+        {
+            item.IsSelected = item.Page == page;
+        }
+
+        suppress = false;
+
+        CurrentPage = target;
+        target.OnNavigatedTo();
+    }
+
+    private PageViewModel? GetPage(PageId page)
+    {
+        if (pages.TryGetValue(page, out var existing))
+        {
+            return existing;
+        }
+
+        PageViewModel? created = page switch
+        {
+            PageId.Home => new HomeViewModel(services, state),
+            PageId.DiskSelection => new DiskSelectionViewModel(services, state),
+            PageId.ScanMethods => new ScanMethodViewModel(services, state),
+            PageId.ScanProgress => new ScanProgressViewModel(services, state),
+            _ => null
+        };
+
+        if (created is not null)
+        {
+            pages[page] = created;
+        }
+
+        return created;
+    }
+
+    private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (suppress || e.PropertyName != nameof(NavigationItemViewModel.IsSelected) || sender is not NavigationItemViewModel item)
+        {
+            return;
+        }
+
+        if (item.IsSelected)
+        {
+            NavigateTo(item.Page);
+        }
+    }
+
+    private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        UpdateAvailability();
+        OnPropertyChanged(nameof(SourceText));
+        OnPropertyChanged(nameof(ActionText));
+    }
+
+    private void UpdateAvailability()
+    {
+        methodsItem.IsEnabled = state.Source is not null;
+        progressItem.IsEnabled = state.LastSessionId is not null || state.IsScanRunning;
+        progressItem.Badge = state.ProgressBadge;
+    }
 }
