@@ -89,7 +89,7 @@ public sealed class RecoveryViewModel : PageViewModel
             Destination,
             sourceDisks,
             source.ImagePath,
-            state.SelectedEntries.Sum(entry => entry.Size));
+            state.SelectedEntries.Sum(entry => entry.Size) + state.SelectedCarvedFiles.Sum(file => file.Length));
 
         SafetyText = report.Findings.Count == 0
             ? "Zielprüfung erfolgreich: keine Sicherheitswarnungen."
