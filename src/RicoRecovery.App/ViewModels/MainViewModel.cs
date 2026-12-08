@@ -15,7 +15,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly AppState state;
     private readonly Dictionary<PageId, PageViewModel> pages = [];
     private readonly NavigationItemViewModel methodsItem;
-    private readonly NavigationItemViewModel progressItem;
+    private readonly NavigationItemViewModel progressItem;\n    private readonly NavigationItemViewModel foundFilesItem;
     private readonly bool isAdministrator;
     private PageViewModel currentPage;
     private bool suppress;
@@ -115,7 +115,7 @@ public sealed class MainViewModel : ObservableObject
             PageId.Home => new HomeViewModel(services, state),
             PageId.DiskSelection => new DiskSelectionViewModel(services, state),
             PageId.ScanMethods => new ScanMethodViewModel(services, state),
-            PageId.ScanProgress => new ScanProgressViewModel(services, state),
+            PageId.ScanProgress => new ScanProgressViewModel(services, state),\n            PageId.FoundFiles => new FoundFilesViewModel(services, state),
             _ => null
         };
 
@@ -151,6 +151,6 @@ public sealed class MainViewModel : ObservableObject
     {
         methodsItem.IsEnabled = state.Source is not null;
         progressItem.IsEnabled = state.LastSessionId is not null || state.IsScanRunning;
-        progressItem.Badge = state.ProgressBadge;
+        progressItem.Badge = state.ProgressBadge;\n        foundFilesItem.IsEnabled = state.LastSessionId is not null;
     }
 }
