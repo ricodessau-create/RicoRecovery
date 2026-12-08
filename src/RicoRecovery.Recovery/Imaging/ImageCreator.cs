@@ -41,6 +41,7 @@ public sealed class ImageCreator
             if (previous is not null
                 && !previous.Completed
                 && previous.SourceLength == source.Length
+                && string.Equals(previous.SourceIdentity, source.SourceIdentity, StringComparison.Ordinal)
                 && previous.SectorSize == sectorSize
                 && previous.NextOffset > 0
                 && previous.NextOffset <= source.Length
@@ -166,7 +167,7 @@ public sealed class ImageCreator
         var fullPath = Path.GetFullPath(imagePath);
         var state = await ImageStateStore.LoadAsync(fullPath, cancellationToken).ConfigureAwait(false);
 
-        if (state is null || state.SourceLength != source.Length || state.SectorSize != source.SectorSize || !File.Exists(fullPath))
+        if (state is null || state.SourceLength != source.Length || state.SectorSize != source.SectorSize || !string.Equals(state.SourceIdentity, source.SourceIdentity, StringComparison.Ordinal) || !File.Exists(fullPath))
         {
             throw new InvalidOperationException("Zu diesem Abbild liegt keine passende Fortschrittsdatei vor.");
         }
@@ -355,7 +356,10 @@ public sealed class ImageCreator
         CancellationToken cancellationToken) =>
         ImageStateStore.SaveAsync(
             imagePath,
-            new ImageCreationState(ImageCreationState.CurrentVersion, source.Length, sectorSize, position, completed, badRanges.ToArray()),
+            new ImageCreationState(ImageCreationState.CurrentVersion, source.Length, sectorSize, position, completed, badRanges.ToArray())
+            {
+                SourceIdentity = source.SourceIdentity,
+            },
             cancellationToken);
 
     private static async Task<string> ComputeHashAsync(Microsoft.Win32.SafeHandles.SafeFileHandle handle, long length, CancellationToken cancellationToken)
@@ -367,15 +371,26 @@ public sealed class ImageCreator
         while (offset < length)
         {
             var count = (int)Math.Min(HashChunkBytes, length - offset);
-            var read = await RandomAccess.ReadAsync(handle, buffer.AsMemory(0, count), offset, cancellationToken).ConfigureAwait(false);
+            var total = 0;
 
-            if (read <= 0)
+            while (total < count)
             {
-                break;
+                var read = await RandomAccess.ReadAsync(
+                    handle,
+                    buffer.AsMemory(total, count - total),
+                    offset + total,
+                    cancellationToken).ConfigureAwait(false);
+
+                if (read <= 0)
+                {
+                    throw new IOException($"Das Abbild endete unerwartet bei Offset {offset + total}; SHA-256 kann nicht vollständig berechnet werden.");
+                }
+
+                total += read;
             }
 
-            hash.AppendData(buffer, 0, read);
-            offset += read;
+            hash.AppendData(buffer, 0, count);
+            offset += count;
         }
 
         return Convert.ToHexString(hash.GetHashAndReset());
