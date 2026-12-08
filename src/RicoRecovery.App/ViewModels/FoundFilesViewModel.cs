@@ -102,7 +102,9 @@ public sealed class FoundFilesViewModel : PageViewModel
                 count++;
             }
 
-            StatusText = $"{session.SourceName}  ·  {session.Created:dd.MM.yyyy HH:mm}  ·  {count:N0} Funde. Die Einschätzung ist eine technische Prognose, keine Erfolgsgarantie.";
+            StatusText = state.Source?.Key == session.SourceKey
+                ? $"{session.SourceName}  ·  {session.Created:dd.MM.yyyy HH:mm}  ·  {count:N0} Funde. Die Einschätzung ist eine technische Prognose, keine Erfolgsgarantie."
+                : $"{session.SourceName}  ·  {count:N0} Funde geladen. Wähle die ursprüngliche Scanquelle erneut aus, bevor du Vorschau oder Wiederherstellung verwendest.";
             ApplyFilter();
             NotifyCounts();
         }
