@@ -17,7 +17,6 @@ public sealed class MainViewModel : ObservableObject
     private readonly NavigationItemViewModel methodsItem;
     private readonly NavigationItemViewModel progressItem;
     private readonly NavigationItemViewModel foundFilesItem;
-    private readonly NavigationItemViewModel foundFilesItem;
     private readonly bool isAdministrator;
     private PageViewModel currentPage;
     private bool suppress;
@@ -120,7 +119,6 @@ public sealed class MainViewModel : ObservableObject
             PageId.ScanMethods => new ScanMethodViewModel(services, state),
             PageId.ScanProgress => new ScanProgressViewModel(services, state),
             PageId.FoundFiles => new FoundFilesViewModel(services, state),
-            PageId.FoundFiles => new FoundFilesViewModel(services, state),
             _ => null
         };
 
@@ -157,7 +155,6 @@ public sealed class MainViewModel : ObservableObject
         methodsItem.IsEnabled = state.Source is not null;
         progressItem.IsEnabled = state.LastSessionId is not null || state.IsScanRunning;
         progressItem.Badge = state.ProgressBadge;
-        foundFilesItem.IsEnabled = state.LastSessionId is not null;
         foundFilesItem.IsEnabled = state.LastSessionId is not null;
     }
 }
