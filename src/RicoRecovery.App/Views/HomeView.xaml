@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="0,0,12,0">
-            <TextBlock Text="DataRecovery" FontSize="32" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" />
+            <TextBlock Text="DataRescue" FontSize="32" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" />
             <TextBlock Text="Datenrettung für Windows 10 und Windows 11" FontSize="16" Margin="0,4,0,0" Foreground="{StaticResource SecondaryTextBrush}" />
             <TextBlock Text="{Binding VersionText}" FontSize="12" Margin="0,2,0,24" Foreground="{StaticResource AccentHoverBrush}" />
 
