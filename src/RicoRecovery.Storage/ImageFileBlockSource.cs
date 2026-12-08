@@ -21,9 +21,12 @@ public sealed class ImageFileBlockSource : IBlockSource
         Length = RandomAccess.GetLength(handle);
         SectorSize = sectorSize;
         DisplayName = Path.GetFileName(path);
+        SourceIdentity = $"image-file:{Path.GetFullPath(path)}:{Length}:{SectorSize}";
     }
 
     public string DisplayName { get; }
+
+    public string SourceIdentity { get; }
 
     public long Length { get; }
 
