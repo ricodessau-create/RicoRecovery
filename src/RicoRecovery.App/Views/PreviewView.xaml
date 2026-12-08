@@ -25,6 +25,11 @@
       <TextBlock Text="{Binding PreviewText}" Foreground="{DynamicResource PrimaryTextBrush}" FontFamily="Consolas" FontSize="13" TextWrapping="NoWrap"/>
      </ScrollViewer>
     </TabItem>
+    <TabItem Header="Bild">
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="12">
+      <Image Source="{Binding PreviewImage}" Stretch="Uniform" MaxWidth="1000" MaxHeight="650"/>
+     </ScrollViewer>
+    </TabItem>
     <TabItem Header="Hexadezimal">
      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="12">
       <TextBlock Text="{Binding HexDump}" Foreground="{DynamicResource AccentHoverBrush}" FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"/>
