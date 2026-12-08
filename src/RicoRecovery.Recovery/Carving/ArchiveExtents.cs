@@ -31,14 +31,44 @@ internal static class ArchiveExtents
                 break;
             }
 
-            var directorySize = BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(12));
-            var directoryOffset = BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(16));
+            var directorySize32 = BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(12));
+            var directoryOffset32 = BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(16));
             var commentLength = BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(20));
             var end = found + 22 + commentLength;
 
             if (end <= limit)
             {
-                if (directoryOffset + (long)directorySize == found - start)
+                long directorySize = directorySize32;
+                long directoryOffset = directoryOffset32;
+                var directoryEnd = found - start;
+                var needsZip64 = directorySize32 == uint.MaxValue
+                    || directoryOffset32 == uint.MaxValue
+                    || BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(8)) == ushort.MaxValue
+                    || BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(10)) == ushort.MaxValue;
+
+                if (needsZip64)
+                {
+                    var zip64 = await ReadZip64DirectoryAsync(source, start, found, cancellationToken).ConfigureAwait(false);
+
+                    if (zip64 is null)
+                    {
+                        if (fallbackEnd < 0)
+                        {
+                            fallbackEnd = end;
+                        }
+
+                        searchFrom = found + 4;
+                        continue;
+                    }
+
+                    directorySize = zip64.Value.DirectorySize;
+                    directoryOffset = zip64.Value.DirectoryOffset;
+                    directoryEnd = zip64.Value.RecordOffset;
+                }
+
+                if (directorySize >= 0 && directoryOffset >= 0
+                    && directoryOffset <= long.MaxValue - directorySize
+                    && directoryOffset + directorySize == directoryEnd)
                 {
                     var extension = await DetectZipExtensionAsync(source, start, directoryOffset, directorySize, cancellationToken).ConfigureAwait(false);
 
@@ -159,9 +189,80 @@ internal static class ArchiveExtents
         return entries == 0 ? null : ExtentHelpers.Truncated(Math.Min(position, limit) - start, "Das Archivende wurde nicht gefunden.");
     }
 
-    private static async Task<string?> DetectZipExtensionAsync(IBlockSource source, long start, long directoryOffset, uint directorySize, CancellationToken cancellationToken)
+    private static async Task<(long DirectoryOffset, long DirectorySize, long RecordOffset)?> ReadZip64DirectoryAsync(
+        IBlockSource source,
+        long fileStart,
+        long eocdOffset,
+        CancellationToken cancellationToken)
     {
-        if (directorySize == 0 || directorySize > 4 * 1024 * 1024)
+        if (eocdOffset - 20 < fileStart)
+        {
+            return null;
+        }
+
+        var locator = await SourceReader.ReadAsync(source, eocdOffset - 20, 20, cancellationToken).ConfigureAwait(false);
+
+        if (locator is null
+            || BinaryPrimitives.ReadUInt32LittleEndian(locator) != 0x07064B50
+            || BinaryPrimitives.ReadUInt32LittleEndian(locator.AsSpan(4)) != 0
+            || BinaryPrimitives.ReadUInt32LittleEndian(locator.AsSpan(16)) != 1)
+        {
+            return null;
+        }
+
+        var recordOffsetValue = BinaryPrimitives.ReadUInt64LittleEndian(locator.AsSpan(8));
+
+        if (recordOffsetValue > long.MaxValue)
+        {
+            return null;
+        }
+
+        var recordOffset = (long)recordOffsetValue;
+        var absoluteRecordOffset = fileStart + recordOffset;
+
+        if (absoluteRecordOffset < fileStart || absoluteRecordOffset + 56 > eocdOffset - 20)
+        {
+            return null;
+        }
+
+        var header = await SourceReader.ReadAsync(source, absoluteRecordOffset, 56, cancellationToken).ConfigureAwait(false);
+
+        if (header is null
+            || BinaryPrimitives.ReadUInt32LittleEndian(header) != 0x06064B50
+            || BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(4)) < 44
+            || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(16)) != 0
+            || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(20)) != 0)
+        {
+            return null;
+        }
+
+        var entriesOnDisk = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(24));
+        var entriesTotal = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(32));
+        var directorySizeValue = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(40));
+        var directoryOffsetValue = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(48));
+
+        if (entriesOnDisk != entriesTotal
+            || directorySizeValue > long.MaxValue
+            || directoryOffsetValue > long.MaxValue)
+        {
+            return null;
+        }
+
+        var directorySize = (long)directorySizeValue;
+        var directoryOffset = (long)directoryOffsetValue;
+
+        if (directoryOffset > long.MaxValue - directorySize
+            || directoryOffset + directorySize != recordOffset)
+        {
+            return null;
+        }
+
+        return (directoryOffset, directorySize, recordOffset);
+    }
+
+    private static async Task<string?> DetectZipExtensionAsync(IBlockSource source, long start, long directoryOffset, long directorySize, CancellationToken cancellationToken)
+    {
+        if (directorySize <= 0 || directorySize > 4 * 1024 * 1024)
         {
             return null;
         }
