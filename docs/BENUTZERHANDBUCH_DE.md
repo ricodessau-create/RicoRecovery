@@ -3,7 +3,7 @@
 ## Vor dem Start
 
 1. Lade das Windows-x64-Paket von der offiziellen RicoRecovery-Projektseite herunter und entpacke es vollständig.
-2. Starte `RicoRecovery.App.exe`. Für direkten Zugriff auf physische Datenträger sind Administratorrechte erforderlich.
+2. Starte `DataRecovery.exe`. Für direkten Zugriff auf physische Datenträger sind Administratorrechte erforderlich.
 3. Sobald ein Datenträger Daten verloren hat: sofort keine Dateien mehr darauf speichern, keine Programme installieren und möglichst keine weiteren Schreibzugriffe zulassen.
 4. Bei einem instabilen oder physisch auffälligen Laufwerk zuerst ein sektorweises Abbild auf einem anderen Datenträger erstellen. Bei ungewöhnlichen Geräuschen, wiederholten Verbindungsabbrüchen oder stark zunehmenden Lesefehlern das Laufwerk ausschalten und professionelle Hilfe erwägen.
 
