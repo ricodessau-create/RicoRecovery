@@ -26,8 +26,16 @@ public sealed class FoundFilesViewModel : PageViewModel
         RefreshCommand = new RelayCommand(() => _ = LoadAsync());
         SelectAllCommand = new RelayCommand(() => SetAllSelected(true), () => Files.Count > 0);
         ClearSelectionCommand = new RelayCommand(() => SetAllSelected(false), () => SelectedCount > 0);
-        PreviewCommand = new RelayCommand(OpenPreview, () => Files.Any(item => item.IsSelected && item.Entry is not null));
-        RecoveryCommand = new RelayCommand(OpenRecovery, () => SelectedCount > 0);
+        PreviewCommand = new RelayCommand(OpenPreview, () => state.Source?.Key == state.ResultsSourceKey && Files.Any(item => item.IsSelected && item.Entry is not null));
+        RecoveryCommand = new RelayCommand(OpenRecovery, () => state.Source?.Key == state.ResultsSourceKey && SelectedCount > 0);
+        state.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(AppState.Source) or nameof(AppState.ResultsSourceKey))
+            {
+                ((RelayCommand)PreviewCommand).RaiseCanExecuteChanged();
+                ((RelayCommand)RecoveryCommand).RaiseCanExecuteChanged();
+            }
+        };
     }
 
     public ObservableCollection<FoundFileRowViewModel> Files { get; } = [];
