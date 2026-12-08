@@ -1,6 +1,6 @@
 # Dateiformate und technische Grenzen
 
-DataRecovery kombiniert Dateisystemanalyse mit Signatur-Carving. Diese Verfahren liefern unterschiedliche Arten von Ergebnissen.
+DataRecue kombiniert Dateisystemanalyse mit Signatur-Carving. Diese Verfahren liefern unterschiedliche Arten von Ergebnissen.
 
 ## Dateisystemanalyse
 
