@@ -202,7 +202,7 @@ public sealed class DiskSelectionViewModel : PageViewModel
             null,
             disk.SizeBytes);
 
-        if (!safety.CanProceed([]))
+        if (!safety.CanProceed(new HashSet<string>(StringComparer.OrdinalIgnoreCase)))
         {
             ErrorText = string.Join(" ", safety.Findings
                 .Where(finding => finding.Severity == SafetySeverity.Block
