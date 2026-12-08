@@ -18,6 +18,7 @@ public sealed class RecoveryViewModel : PageViewModel
     private string safetyText = string.Empty;
     private string resultText = string.Empty;
     private bool acknowledgeWarnings;
+    private bool includePartiallyDamaged;
     private bool isRunning;
     private double progress;
     private CancellationTokenSource? cancellation;
@@ -45,6 +46,11 @@ public sealed class RecoveryViewModel : PageViewModel
     {
         get => acknowledgeWarnings;
         set { if (SetProperty(ref acknowledgeWarnings, value)) ((RelayCommand)StartCommand).RaiseCanExecuteChanged(); }
+    }
+    public bool IncludePartiallyDamaged
+    {
+        get => includePartiallyDamaged;
+        set => SetProperty(ref includePartiallyDamaged, value);
     }
     public bool IsRunning { get => isRunning; private set { if (SetProperty(ref isRunning, value)) ((RelayCommand)StartCommand).RaiseCanExecuteChanged(); } }
     public double Progress { get => progress; private set => SetProperty(ref progress, value); }
@@ -142,7 +148,7 @@ public sealed class RecoveryViewModel : PageViewModel
                 PreserveStructure: true,
                 ComputeHash: true,
                 SkipDuplicates: true,
-                IncludePartiallyDamaged: false,
+                IncludePartiallyDamaged,
                 source.Disk is { } physical ? new[] { physical.Index } : source.ImagePath is { } path ? services.Topology.DiskIndicesOfPath(path) : Array.Empty<int>(),
                 source.ImagePath,
                 acknowledged);
