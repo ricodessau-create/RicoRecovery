@@ -1,0 +1,134 @@
+<UserControl x:Class="RicoRecovery.App.Views.DiskSelectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:RicoRecovery.App.ViewModels">
+    <UserControl.Resources>
+        <DataTemplate x:Key="SourceTemplate" DataType="{x:Type vm:SourceItemViewModel}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="48" Height="48" CornerRadius="8" Background="{StaticResource RaisedBrush}" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource IconText}" FontSize="26" Foreground="{StaticResource AccentHoverBrush}" HorizontalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="16,0,16,0">
+                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource CaptionText}" FontSize="13" Margin="0,2,0,0" />
+                    <ItemsControl ItemsSource="{Binding Chips}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ContentControl Style="{StaticResource StatusChip}" Content="{Binding Text}" Margin="0,8,8,0" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource PrimaryTextBrush}" VerticalAlignment="Top" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="FindingTemplate" DataType="{x:Type vm:SafetyFindingViewModel}">
+            <StackPanel Margin="0,0,0,12">
+                <ContentControl Style="{StaticResource SeverityBanner}">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="13" />
+                </ContentControl>
+                <CheckBox Margin="0,8,0,0" IsChecked="{Binding IsAcknowledged, Mode=TwoWay}" Visibility="{Binding RequiresAcknowledgement, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding AcknowledgementText}" TextWrapping="Wrap" FontSize="13" />
+                </CheckBox>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="DetailTemplate" DataType="{x:Type vm:DetailRow}">
+            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,7">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Label}" Style="{StaticResource CaptionText}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource PrimaryTextBrush}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,20">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Content="Aktualisieren" />
+                <Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding OpenImageCommand}" Content="Abbilddatei öffnen …" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitleText}" />
+                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource PageSubtitleText}" />
+            </StackPanel>
+        </DockPanel>
+
+        <StackPanel Grid.Row="1">
+            <ContentControl Style="{StaticResource BannerDanger}" Margin="0,0,0,12" Visibility="{Binding ErrorText, Converter={StaticResource NullToVisibility}}">
+                <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" />
+            </ContentControl>
+            <ContentControl Style="{StaticResource BannerWarning}" Margin="0,0,0,12" Visibility="{Binding ShowAdminHint, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Command="{Binding RestartAsAdministratorCommand}" Content="Als Administrator neu starten" />
+                    <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="Für den direkten Lesezugriff auf physische Datenträger sind Administratorrechte erforderlich." />
+                </DockPanel>
+            </ContentControl>
+        </StackPanel>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="420" />
+            </Grid.ColumnDefinitions>
+
+            <Grid>
+                <ListBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource, Mode=TwoWay}" Style="{StaticResource CardListBox}" ItemContainerStyle="{StaticResource CardListItem}" ItemTemplate="{StaticResource SourceTemplate}" />
+                <TextBlock Text="Datenträger werden gesucht …" Style="{StaticResource CaptionText}" Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}">
+                <Grid>
+                    <TextBlock Text="Wähle links einen Datenträger oder ein Abbild." Style="{StaticResource CaptionText}" Visibility="{Binding NoSelection, Converter={StaticResource BoolToVisibility}}" />
+                    <DockPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                            <CheckBox Margin="0,0,0,12" IsChecked="{Binding ConfirmedCorrectDisk, Mode=TwoWay}" Visibility="{Binding RequiresDiskConfirmation, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Ich habe geprüft, dass dies der richtige Datenträger ist." TextWrapping="Wrap" FontSize="13" />
+                            </CheckBox>
+                            <Button Style="{StaticResource PrimaryButtonLarge}" Command="{Binding ContinueCommand}" Content="Weiter zu Scanverfahren" />
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="Details" Style="{StaticResource CardTitleText}" Margin="0,0,0,8" />
+                                <ItemsControl ItemsSource="{Binding Details}" ItemTemplate="{StaticResource DetailTemplate}" />
+                                <TextBlock Text="Partitionen" Style="{StaticResource CardTitleText}" Margin="0,20,0,6" />
+                                <TextBlock Text="{Binding PartitionNote}" Style="{StaticResource CaptionText}" Margin="0,0,0,6" />
+                                <ItemsControl ItemsSource="{Binding Partitions}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" FontSize="13" TextWrapping="Wrap" Margin="0,2" Foreground="{StaticResource PrimaryTextBrush}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl ItemsSource="{Binding Findings}" ItemTemplate="{StaticResource FindingTemplate}" Margin="0,20,0,0" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
