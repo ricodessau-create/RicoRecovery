@@ -56,7 +56,7 @@ public sealed class PreviewViewModel : PageViewModel
         Warning = null;
         try
         {
-            await using var block = await source.OpenAsync(CancellationToken.None);
+            using var block = await source.OpenAsync(CancellationToken.None);
             var content = await loader.LoadAsync(block, entry, PreviewOptions.Default);
             KindText = $"{content.Kind} · .{content.Extension} · {content.TotalSize:N0} Bytes";
             PreviewText = content.Text ?? string.Empty;
