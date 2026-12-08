@@ -65,6 +65,48 @@ public sealed class FragmentReconstructor
             return null;
         }
 
+        var effective = options ?? ReconstructionOptions.Default;
+        var metadataRuns = TrimRuns(entry.DataRuns, entry.Size);
+
+        // Prefer authoritative filesystem extents over guessing where a second fragment may be.
+        // This recovers files fragmented across any number of extents when the filesystem still
+        // provides the complete run map.
+        if (metadataRuns.Sum(run => run.Length) == entry.Size)
+        {
+            using var logicalFile = new RunBlockSource(source, metadataRuns);
+            var logicalWindow = await SourceReader.ReadAvailableAsync(logicalFile, 0, matcher.WindowBytes, cancellationToken).ConfigureAwait(false);
+            var logicalSignature = matcher.Match(logicalWindow);
+
+            if (logicalSignature is null || !IsSupported(logicalSignature))
+            {
+                return null;
+            }
+
+            var clusterSize = effective.ClusterSize > 0 ? effective.ClusterSize : Math.Max(512, source.SectorSize);
+            var validated = await ExtentResolver.ResolveAsync(
+                logicalFile,
+                0,
+                logicalSignature,
+                new CarveContext(matcher, clusterSize),
+                cancellationToken).ConfigureAwait(false);
+
+            if (validated is null || validated.Integrity != IntegrityStatus.Valid || validated.Length != entry.Size)
+            {
+                return null;
+            }
+
+            return new ReconstructedFile(
+                metadataRuns,
+                entry.Size,
+                logicalSignature,
+                validated.Extension ?? logicalSignature.Extension,
+                IntegrityStatus.Valid,
+                ReconstructionMethod.FileSystemRunsValidated,
+                $"Die vollständige Datei wurde anhand von {metadataRuns.Length} Dateisystem-Datenbereichen zusammengesetzt und strukturell validiert.");
+        }
+
+        // If deletion destroyed part of the allocation map (for example a freed FAT chain),
+        // fall back to the deliberately limited two-fragment heuristic.
         var first = entry.DataRuns[0];
         var window = await SourceReader.ReadAvailableAsync(source, first.Offset, matcher.WindowBytes, cancellationToken).ConfigureAwait(false);
         var signature = matcher.Match(window);
@@ -77,7 +119,7 @@ public sealed class FragmentReconstructor
                 signature,
                 Math.Min(entry.Size, first.Length),
                 entry.Size,
-                options ?? ReconstructionOptions.Default,
+                effective,
                 cancellationToken).ConfigureAwait(false);
     }
 
@@ -173,6 +215,29 @@ public sealed class FragmentReconstructor
         }
 
         return null;
+    }
+
+    private static List<DataRun> TrimRuns(IReadOnlyList<DataRun> runs, long size)
+    {
+        var result = new List<DataRun>();
+        var remaining = size;
+
+        foreach (var run in runs)
+        {
+            if (remaining <= 0)
+            {
+                break;
+            }
+
+            var length = Math.Min(run.Length, remaining);
+            if (length > 0)
+            {
+                result.Add(run with { Length = length });
+                remaining -= length;
+            }
+        }
+
+        return result;
     }
 
     private static string BuildNote(FileSignature signature, int gap)
