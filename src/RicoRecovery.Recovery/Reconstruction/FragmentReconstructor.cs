@@ -102,7 +102,7 @@ public sealed class FragmentReconstructor
                 validated.Extension ?? logicalSignature.Extension,
                 IntegrityStatus.Valid,
                 ReconstructionMethod.FileSystemRunsValidated,
-                $"Die vollständige Datei wurde anhand von {metadataRuns.Length} Dateisystem-Datenbereichen zusammengesetzt und strukturell validiert.");
+                $"Die vollständige Datei wurde anhand von {metadataRuns.Count} Dateisystem-Datenbereichen zusammengesetzt und strukturell validiert.");
         }
 
         // If deletion destroyed part of the allocation map (for example a freed FAT chain),
