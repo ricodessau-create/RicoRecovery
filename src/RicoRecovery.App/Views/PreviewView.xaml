@@ -1,0 +1,41 @@
+<UserControl x:Class="RicoRecovery.App.Views.PreviewView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <DockPanel Grid.Row="0" Margin="0,0,0,20">
+   <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButtonLarge}" Command="{Binding BackCommand}" Content="←  Zurück zu den Dateien"/>
+   <StackPanel>
+    <TextBlock Text="DATEIRETTUNG / VORSCHAU" Foreground="{DynamicResource AccentHoverBrush}" FontSize="11" FontWeight="Bold"/>
+    <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitleText}" Margin="0,5,0,3"/>
+    <TextBlock Text="{Binding Subtitle}" Style="{StaticResource PageSubtitleText}"/>
+   </StackPanel>
+  </DockPanel>
+  <Border Grid.Row="1" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,14">
+   <StackPanel>
+    <TextBlock Text="{Binding Status}" Foreground="{DynamicResource PrimaryTextBrush}" FontSize="14" FontWeight="SemiBold"/>
+    <TextBlock Text="{Binding KindText}" Foreground="{DynamicResource AccentHoverBrush}" FontSize="12" Margin="0,5,0,0"/>
+    <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource StatusLimitedBrush}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+   </StackPanel>
+  </Border>
+  <Border Grid.Row="2" Background="{DynamicResource PanelBackgroundBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="8" Padding="10">
+   <TabControl Background="{DynamicResource PanelBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}">
+    <TabItem Header="Inhalt">
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="12">
+      <TextBlock Text="{Binding PreviewText}" Foreground="{DynamicResource PrimaryTextBrush}" FontFamily="Consolas" FontSize="13" TextWrapping="NoWrap"/>
+     </ScrollViewer>
+    </TabItem>
+    <TabItem Header="Bild">
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="12">
+      <Image Source="{Binding PreviewImage}" Stretch="Uniform" MaxWidth="1000" MaxHeight="650"/>
+     </ScrollViewer>
+    </TabItem>
+    <TabItem Header="Hexadezimal">
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="12">
+      <TextBlock Text="{Binding HexDump}" Foreground="{DynamicResource AccentHoverBrush}" FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap"/>
+     </ScrollViewer>
+    </TabItem>
+   </TabControl>
+  </Border>
+ </Grid>
+</UserControl>

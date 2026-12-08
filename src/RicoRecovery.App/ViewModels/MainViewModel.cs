@@ -16,6 +16,9 @@ public sealed class MainViewModel : ObservableObject
     private readonly Dictionary<PageId, PageViewModel> pages = [];
     private readonly NavigationItemViewModel methodsItem;
     private readonly NavigationItemViewModel progressItem;
+    private readonly NavigationItemViewModel foundFilesItem;
+    private readonly NavigationItemViewModel previewItem;
+    private readonly NavigationItemViewModel recoveryItem;
     private readonly bool isAdministrator;
     private PageViewModel currentPage;
     private bool suppress;
@@ -31,6 +34,9 @@ public sealed class MainViewModel : ObservableObject
 
         methodsItem = new NavigationItemViewModel(PageId.ScanMethods, "Scanverfahren", "\uE721", false, "Wähle zuerst einen Datenträger.");
         progressItem = new NavigationItemViewModel(PageId.ScanProgress, "Scanfortschritt", "\uE916", false, "Es wurde noch kein Scan gestartet.");
+        foundFilesItem = new NavigationItemViewModel(PageId.FoundFiles, "Gefundene Dateien", "\uE8A5", false, "Nach einem Scan verfügbar.");
+        previewItem = new NavigationItemViewModel(PageId.Preview, "Dateivorschau", "\uE7B3", false, "Wähle zuerst eine Datei aus.");
+        recoveryItem = new NavigationItemViewModel(PageId.Recovery, "Wiederherstellung", "\uE8B7", false, "Wähle wiederherstellbare Dateien aus.");
 
         NavigationItems =
         [
@@ -38,9 +44,9 @@ public sealed class MainViewModel : ObservableObject
             new NavigationItemViewModel(PageId.DiskSelection, "Datenträgerauswahl", "\uEDA2", true),
             methodsItem,
             progressItem,
-            new NavigationItemViewModel(PageId.FoundFiles, "Gefundene Dateien", "\uE8A5", false, NotAvailable),
-            new NavigationItemViewModel(PageId.Preview, "Dateivorschau", "\uE7B3", false, NotAvailable),
-            new NavigationItemViewModel(PageId.Recovery, "Wiederherstellung", "\uE8B7", false, NotAvailable),
+            foundFilesItem,
+            previewItem,
+            recoveryItem,
             new NavigationItemViewModel(PageId.Images, "Datenträgerabbilder", "\uE8C8", false, NotAvailable),
             new NavigationItemViewModel(PageId.Logs, "Scanprotokolle", "\uE8FD", false, NotAvailable)
         ];
@@ -116,6 +122,9 @@ public sealed class MainViewModel : ObservableObject
             PageId.DiskSelection => new DiskSelectionViewModel(services, state),
             PageId.ScanMethods => new ScanMethodViewModel(services, state),
             PageId.ScanProgress => new ScanProgressViewModel(services, state),
+            PageId.FoundFiles => new FoundFilesViewModel(services, state),
+            PageId.Preview => new PreviewViewModel(state),
+            PageId.Recovery => new RecoveryViewModel(services, state),
             _ => null
         };
 
@@ -152,5 +161,8 @@ public sealed class MainViewModel : ObservableObject
         methodsItem.IsEnabled = state.Source is not null;
         progressItem.IsEnabled = state.LastSessionId is not null || state.IsScanRunning;
         progressItem.Badge = state.ProgressBadge;
+        foundFilesItem.IsEnabled = state.LastSessionId is not null;
+        previewItem.IsEnabled = state.SelectedEntry is not null && state.Source?.Key == state.ResultsSourceKey;
+        recoveryItem.IsEnabled = state.SelectedEntries.Count + state.SelectedCarvedFiles.Count > 0 && state.Source?.Key == state.ResultsSourceKey;
     }
 }

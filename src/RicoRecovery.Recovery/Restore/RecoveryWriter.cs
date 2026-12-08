@@ -91,6 +91,111 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
         return new RecoveryReport(results, written, recovered, failed, skipped);
     }
 
+    public async Task<RecoveryReport> RecoverCarvedAsync(
+        IBlockSource source,
+        IReadOnlyList<StoredCarvedFile> files,
+        RecoveryOptions options,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentException.ThrowIfNullOrWhiteSpace(options.DestinationDirectory);
+
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.DestinationDirectory));
+        var totalBytes = files.Where(file => file.Length > 0 && file.Offset >= 0 && file.Offset <= source.Length - file.Length)
+            .Sum(file => file.Length);
+        var safety = advisor.EvaluateDestination(root, options.SourceDiskIndices, options.SourcePath, totalBytes);
+        if (!safety.CanProceed(options.AcknowledgedCodes))
+        {
+            var messages = safety.Findings
+                .Where(finding => finding.Severity == SafetySeverity.Block
+                    || (finding.RequiresAcknowledgement && !options.AcknowledgedCodes.Contains(finding.Code)))
+                .Select(finding => finding.Message);
+            throw new InvalidOperationException(string.Join(' ', messages));
+        }
+
+        Directory.CreateDirectory(root);
+        var results = new List<RecoveryFileResult>();
+        var seenHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long written = 0;
+
+        foreach (var file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var sourceName = $"[Tiefenscan] Offset 0x{file.Offset:X}";
+            if (file.Length <= 0 || file.Offset < 0 || file.Offset > source.Length - file.Length)
+            {
+                results.Add(new RecoveryFileResult(sourceName, null, RecoveryOutcome.Failed, 0, 0, null,
+                    "Der gespeicherte Fundbereich liegt außerhalb des Quelldatenträgers."));
+                continue;
+            }
+
+            if (!options.IncludePartiallyDamaged && file.Integrity is IntegrityStatus.Truncated or IntegrityStatus.Damaged or IntegrityStatus.Unverified)
+            {
+                results.Add(new RecoveryFileResult(sourceName, null, RecoveryOutcome.SkippedExcluded, 0, 0, null,
+                    $"Signaturfund mit Integritätsstatus {file.Integrity} wurde entsprechend den Wiederherstellungsoptionen übersprungen."));
+                continue;
+            }
+
+            var extension = new string(file.Extension.TrimStart('.').Where(char.IsLetterOrDigit).Take(12).ToArray());
+            var stem = new string(file.SignatureName.Where(character => char.IsLetterOrDigit(character) || character is '-' or '_').Take(48).ToArray());
+            var name = $"{(string.IsNullOrWhiteSpace(stem) ? "Fund" : stem)}_{file.Offset:X}{(extension.Length == 0 ? string.Empty : "." + extension)}";
+            var target = MakeUnique(Path.Combine(root, Path.GetFileName(name)));
+
+            try
+            {
+                using var hash = options.ComputeHash ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
+                long copied = 0;
+                var buffer = new byte[1 << 20];
+                await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                    buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan))
+                {
+                    while (copied < file.Length)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var requested = (int)Math.Min(buffer.Length, file.Length - copied);
+                        var read = await source.ReadAsync(file.Offset + copied, buffer.AsMemory(0, requested), cancellationToken).ConfigureAwait(false);
+                        if (read <= 0)
+                            throw new EndOfStreamException("Der Quelldatenträger lieferte nicht mehr alle Bytes des Signaturfunds.");
+                        await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                        hash?.AppendData(buffer, 0, read);
+                        copied += read;
+                    }
+                    await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                var hashText = hash is null ? null : Convert.ToHexString(hash.GetHashAndReset());
+                if (options.SkipDuplicates && hashText is not null && !seenHashes.Add(hashText))
+                {
+                    TryDelete(target);
+                    results.Add(new RecoveryFileResult(sourceName, null, RecoveryOutcome.SkippedDuplicate, 0, 0, hashText,
+                        "Inhaltsgleich mit einem zuvor wiederhergestellten Signaturfund, nicht erneut gespeichert."));
+                    continue;
+                }
+                results.Add(new RecoveryFileResult(sourceName, target, RecoveryOutcome.Recovered, copied, 0, hashText,
+                    $"Signaturfund ({file.Integrity}) als Rohdaten wiederhergestellt."));
+                written += copied;
+            }
+            catch (OperationCanceledException)
+            {
+                TryDelete(target);
+                throw;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                TryDelete(target);
+                results.Add(new RecoveryFileResult(sourceName, null, RecoveryOutcome.Failed, 0, 0, null,
+                    "Signaturfund konnte nicht geschrieben werden: " + exception.Message));
+            }
+        }
+
+        var recovered = results.Count(result => result.Outcome == RecoveryOutcome.Recovered);
+        var failed = results.Count(result => result.Outcome == RecoveryOutcome.Failed);
+        var skipped = results.Count(result => result.Outcome is RecoveryOutcome.SkippedDuplicate or RecoveryOutcome.SkippedExcluded);
+        return new RecoveryReport(results, written, recovered, failed, skipped);
+    }
+
     private static string? ExclusionReason(RecoveryItem item, RecoveryOptions options) => item.Assessment.Status switch
     {
         RecoverabilityStatus.NotReconstructable => "Nicht rekonstruierbar, von der Wiederherstellung ausgeschlossen.",
