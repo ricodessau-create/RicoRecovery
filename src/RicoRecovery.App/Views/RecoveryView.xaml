@@ -36,7 +36,10 @@
     <TextBlock Text="{Binding ResultText}" Foreground="{DynamicResource StatusVeryGoodBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
     <DockPanel>
      <TextBlock Text="Quelldatenträger bleibt schreibgeschützt." Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-     <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButtonLarge}" Command="{Binding StartCommand}" Content="Wiederherstellung starten"/>
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <Button Style="{StaticResource DangerButton}" Command="{Binding CancelCommand}" Content="Abbrechen" Margin="0,0,10,0"/>
+      <Button Style="{StaticResource PrimaryButtonLarge}" Command="{Binding StartCommand}" Content="Wiederherstellung starten"/>
+     </StackPanel>
     </DockPanel>
    </StackPanel>
   </Border>
