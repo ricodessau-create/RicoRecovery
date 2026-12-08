@@ -223,7 +223,7 @@ public sealed class FoundFileRowViewModel : ObservableObject
         FileSystem = "Tiefenscan";
         Condition = Assessment.Title;
         ConditionDetail = string.Join(" ", Assessment.Reasons);
-        IsSelectable = carved.Integrity is IntegrityStatus.Valid or IntegrityStatus.Plausible;
+        IsSelectable = carved.Length > 0;
     }
 
     public static FoundFileRowViewModel FromCarved(StoredCarvedFile carved) => new(carved);
