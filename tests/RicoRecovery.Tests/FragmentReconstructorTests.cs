@@ -73,6 +73,47 @@ public sealed class FragmentReconstructorTests
     }
 
     [Fact]
+    public async Task CompleteFilesystemRunMapReassemblesAnyKnownFragments()
+    {
+        var png = BuildPng();
+        const int firstLength = 1024;
+        const int secondLength = 1024;
+        const int firstSector = 4;
+        const int secondSector = 12;
+        const int thirdSector = 20;
+        var image = new byte[64 * 512];
+
+        png.AsSpan(0, firstLength).CopyTo(image.AsSpan(firstSector * 512));
+        png.AsSpan(firstLength, secondLength).CopyTo(image.AsSpan(secondSector * 512));
+        png.AsSpan(firstLength + secondLength).CopyTo(image.AsSpan(thirdSector * 512));
+
+        var entry = new FileSystemEntry(
+            "fragmented.png",
+            "/fragmented.png",
+            png.Length,
+            false,
+            false,
+            null,
+            FileSystemType.Ntfs,
+            DataAvailability.Allocated,
+            [
+                new DataRun(firstSector * 512L, firstLength, false),
+                new DataRun(secondSector * 512L, secondLength, false),
+                new DataRun(thirdSector * 512L, png.Length - firstLength - secondLength, false)
+            ],
+            null,
+            null);
+
+        var result = await new FragmentReconstructor().ReconstructAsync(new MemoryBlockSource(image), entry, Options);
+
+        Assert.NotNull(result);
+        Assert.Equal(ReconstructionMethod.FileSystemRunsValidated, result.Method);
+        Assert.Equal(3, result.Runs.Count);
+        Assert.Equal(png.Length, result.Length);
+        Assert.Equal(png, await ScanHelper.ReadContentAsync(image, result.ToEntry("fragmented.png", "/fragmented.png")));
+    }
+
+    [Fact]
     public async Task MissingSecondFragmentIsNotReassembled()
     {
         var png = BuildPng();

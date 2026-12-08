@@ -18,10 +18,27 @@ jobs:
           global-json-file: global.json
       - name: Publish self-contained Windows x64 app
         run: dotnet publish src/RicoRecovery.App/RicoRecovery.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Include customer documentation
+        shell: pwsh
+        run: |
+          Copy-Item README.md publish/README.md
+          Copy-Item RECOVERY_SUPPORT.md publish/RECOVERY_SUPPORT.md
+          Copy-Item docs/BENUTZERHANDBUCH_DE.md publish/BENUTZERHANDBUCH_DE.md
+          Copy-Item docs/ERSTE_SCHRITTE_DE.md publish/ERSTE_SCHRITTE_DE.md
+          Copy-Item docs/DATEIFORMATE_UND_GRENZEN_DE.md publish/DATEIFORMATE_UND_GRENZEN_DE.md
+      - name: Create ZIP and SHA-256 checksum
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/* -DestinationPath DataRecovery-win-x64.zip -CompressionLevel Optimal
+          $hash = (Get-FileHash DataRecovery-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  DataRecovery-win-x64.zip" | Set-Content DataRecovery-win-x64.sha256 -Encoding ascii
       - name: Upload Windows release
         uses: actions/upload-artifact@v4
         with:
           name: DataRecovery-win-x64
-          path: publish
+          path: |
+            publish/
+            DataRecovery-win-x64.zip
+            DataRecovery-win-x64.sha256
           if-no-files-found: error
           retention-days: 30

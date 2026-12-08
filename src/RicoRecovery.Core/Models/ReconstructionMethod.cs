@@ -3,5 +3,6 @@ namespace RicoRecovery.Core.Models;
 public enum ReconstructionMethod
 {
     ContiguousValidated,
-    BifragmentGap
+    BifragmentGap,
+    FileSystemRunsValidated
 }
