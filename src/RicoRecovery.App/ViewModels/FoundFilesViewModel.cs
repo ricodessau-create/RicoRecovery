@@ -113,6 +113,11 @@ public sealed class FoundFilesViewModel : PageViewModel
             await foreach (var carved in services.Sessions.ReadCarvedAsync(id))
             {
                 var row = FoundFileRowViewModel.FromCarved(carved);
+                row.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(FoundFileRowViewModel.IsSelected))
+                        NotifyCounts();
+                };
                 Files.Add(row);
                 count++;
             }

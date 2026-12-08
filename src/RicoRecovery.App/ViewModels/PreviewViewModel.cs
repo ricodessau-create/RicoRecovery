@@ -37,7 +37,7 @@ public sealed class PreviewViewModel : PageViewModel
     public string? Warning { get => warning; private set { if (SetProperty(ref warning, value)) OnPropertyChanged(nameof(HasWarning)); } }
     public bool HasWarning => !string.IsNullOrWhiteSpace(warning);
     public bool IsLoading { get => isLoading; private set => SetProperty(ref isLoading, value); }
-    public ImageSource? PreviewImage { get => previewImage; private set => SetProperty(ref previewImage, value); }
+    public ImageSource? PreviewImage { get => previewImage; private set { if (SetProperty(ref previewImage, value)) OnPropertyChanged(nameof(HasImagePreview)); } }
     public bool HasImagePreview => PreviewImage is not null;
 
     public override void OnNavigatedTo()
@@ -68,6 +68,7 @@ public sealed class PreviewViewModel : PageViewModel
             KindText = $"{content.Kind} · .{content.Extension} · {content.TotalSize:N0} Bytes";
             PreviewText = content.Text ?? string.Empty;
             HexDump = content.HexDump;
+            Warning = content.Warning;
             if (content.Kind == PreviewKind.Image && content.Data.Length > 0)
             {
                 try
@@ -83,15 +84,15 @@ public sealed class PreviewViewModel : PageViewModel
                 }
                 catch (Exception imageException) when (imageException is IOException or NotSupportedException or InvalidOperationException)
                 {
-                    Warning = "Das Bildformat konnte nicht dargestellt werden: " + imageException.Message;
+                    var imageWarning = "Das Bildformat konnte nicht dargestellt werden: " + imageException.Message;
+                    Warning = string.IsNullOrWhiteSpace(Warning) ? imageWarning : Warning + Environment.NewLine + imageWarning;
                 }
             }
-            Warning = content.Warning;
             Status = content.Kind switch
             {
                 PreviewKind.Text => "Textvorschau geladen.",
                 PreviewKind.Binary => "Binärdaten – Hexadezimalansicht.",
-                PreviewKind.Image => "Bild erkannt. Die Rohdaten wurden geladen; eine Bildanzeige ist noch nicht integriert.",
+                PreviewKind.Image => PreviewImage is null ? "Bilddaten geladen, aber die Darstellung ist fehlgeschlagen." : "Bildvorschau geladen.",
                 PreviewKind.Pdf => "PDF erkannt. Die Rohdaten wurden geladen; ein PDF-Viewer ist noch nicht integriert.",
                 PreviewKind.Audio => "Audiodatei erkannt. Es wird keine Wiedergabe gestartet.",
                 PreviewKind.Video => "Videodatei erkannt. Es wird keine Wiedergabe gestartet.",

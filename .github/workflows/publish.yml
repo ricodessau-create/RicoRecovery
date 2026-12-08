@@ -67,29 +67,17 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Create first stable release or publish a tagged release
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+      - name: Publish a GitHub Release only for an explicit version tag
+        if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $isVersionTag = $env:GITHUB_REF -like 'refs/tags/v*'
-          $tag = if ($isVersionTag) { $env:GITHUB_REF_NAME } else { 'v1.0.0' }
-
+          $tag = $env:GITHUB_REF_NAME
           gh release view $tag *> $null
-          $releaseExists = $LASTEXITCODE -eq 0
-
-          if ($isVersionTag) {
-            if ($releaseExists) {
-              gh release upload $tag DataRescue-win-x64.zip DataRescue-win-x64.sha256 --clobber
-            }
-            else {
-              gh release create $tag DataRescue-win-x64.zip DataRescue-win-x64.sha256 --verify-tag --title "DataRescue by RicoDessau $tag" --generate-notes
-            }
-          }
-          elseif (-not $releaseExists) {
-            gh release create $tag DataRescue-win-x64.zip DataRescue-win-x64.sha256 --target $env:GITHUB_SHA --title "DataRescue by RicoDessau $tag" --generate-notes
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag DataRescue-win-x64.zip DataRescue-win-x64.sha256 --clobber
           }
           else {
-            Write-Host "The initial stable release already exists. Main-branch builds will not overwrite a published version."
+            gh release create $tag DataRescue-win-x64.zip DataRescue-win-x64.sha256 --verify-tag --title "DataRescue by RicoDessau $tag" --generate-notes
           }
