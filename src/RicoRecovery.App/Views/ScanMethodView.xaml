@@ -1,0 +1,79 @@
+<UserControl x:Class="RicoRecovery.App.Views.ScanMethodView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,16,0,0" Margin="0,16,0,0">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButtonLarge}" Command="{Binding StartCommand}" Content="{Binding StartText}" />
+                <TextBlock Text="{Binding SourceText}" Style="{StaticResource CaptionText}" VerticalAlignment="Center" Margin="0,0,16,0" />
+            </DockPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="0,0,12,0">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitleText}" />
+                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource PageSubtitleText}" Margin="0,4,0,20" />
+
+                <ContentControl Style="{StaticResource BannerWarning}" Margin="0,0,0,16" Visibility="{Binding HasResumable, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="16,0,0,0" Command="{Binding ResumeCommand}" Content="Fortsetzen" />
+                        <TextBlock Text="{Binding ResumeText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                </ContentControl>
+
+                <ItemsControl ItemsSource="{Binding Methods}" Margin="0,0,0,16">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="3" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton GroupName="ScanMethod" Style="{StaticResource MethodCard}" Margin="0,0,12,0" IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource IconText}" FontSize="32" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Left" />
+                                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{StaticResource PrimaryTextBrush}" />
+                                    <TextBlock Text="{Binding Description}" Style="{StaticResource CaptionText}" FontSize="13" LineHeight="20" Margin="0,8,0,0" />
+                                    <ItemsControl ItemsSource="{Binding Chips}" Margin="0,12,0,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <ContentControl Style="{StaticResource StatusChip}" Content="{Binding Text}" Margin="0,0,8,6" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding ShowScope, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock Text="Bereich" Style="{StaticResource CardTitleText}" Margin="0,0,0,12" />
+                        <ItemsControl ItemsSource="{Binding Scopes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton GroupName="ScanScope" Style="{StaticResource OptionRadio}" Margin="0,0,0,10" IsChecked="{Binding IsSelected, Mode=TwoWay}">
+                                        <TextBlock Text="{Binding Text}" FontSize="14" />
+                                    </RadioButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <ContentControl Style="{StaticResource BannerWarning}" Margin="0,0,0,12" Visibility="{Binding ShowSsdHint, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock TextWrapping="Wrap" Text="Dieser Datenträger ist eine SSD. Durch TRIM und Garbage Collection können gelöschte Speicherbereiche bereits physisch geleert sein. Eine Wiederherstellung kann nicht garantiert werden." />
+                </ContentControl>
+                <ContentControl Style="{StaticResource BannerInfo}">
+                    <TextBlock TextWrapping="Wrap" Text="Empfehlung: Bei instabilen Datenträgern zuerst ein Abbild erstellen und das Abbild analysieren." />
+                </ContentControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
