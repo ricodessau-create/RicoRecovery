@@ -22,6 +22,7 @@ public sealed class RecoveryViewModel : PageViewModel
     private bool isRunning;
     private double progress;
     private CancellationTokenSource? cancellation;
+    private SafetyReport? safetyReport;
 
     public RecoveryViewModel(AppServices services, AppState state)
         : base("Wiederherstellung", "Gerettete Dateien werden ausschließlich in den gewählten Zielordner geschrieben.")
@@ -59,7 +60,7 @@ public sealed class RecoveryViewModel : PageViewModel
     public override void OnNavigatedTo()
     {
         OnPropertyChanged(nameof(SelectedCount));
-        EvaluateSafety();
+        RefreshSafety();
     }
 
     private void ChooseDestination()
@@ -73,8 +74,7 @@ public sealed class RecoveryViewModel : PageViewModel
         {
             Destination = dialog.FolderName;
             AcknowledgeWarnings = false;
-            EvaluateSafety();
-            ((RelayCommand)StartCommand).RaiseCanExecuteChanged();
+            RefreshSafety();
         }
     }
 
@@ -83,6 +83,7 @@ public sealed class RecoveryViewModel : PageViewModel
         if (string.IsNullOrWhiteSpace(Destination) || state.Source is not { } source)
         {
             SafetyText = "Bitte wähle zuerst einen Zielordner und stelle sicher, dass die ursprüngliche Scanquelle ausgewählt ist.";
+            safetyReport = null;
             return null;
         }
 
@@ -101,14 +102,21 @@ public sealed class RecoveryViewModel : PageViewModel
             ? "Zielprüfung erfolgreich: keine Sicherheitswarnungen."
             : string.Join(Environment.NewLine, report.Findings.Select(finding => $"{finding.Severity}: {finding.Message}"));
 
+        safetyReport = report;
         return report;
+    }
+
+    private void RefreshSafety()
+    {
+        EvaluateSafety();
+        ((RelayCommand)StartCommand).RaiseCanExecuteChanged();
     }
 
     private bool CanStart()
     {
         if (IsRunning || SelectedCount == 0 || string.IsNullOrWhiteSpace(Destination) || state.Source?.Key != state.ResultsSourceKey)
             return false;
-        var report = EvaluateSafety();
+        var report = safetyReport;
         return report is not null && !report.IsBlocked
             && (report.PendingAcknowledgements(new HashSet<string>()).Count == 0 || AcknowledgeWarnings);
     }
