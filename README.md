@@ -1,10 +1,10 @@
-# DataRescue by RicoDessau
+# DataRecovery by RicoDessau
 
 **Professional Data Recovery for Windows**
 
-DataRescue is a Windows desktop application for inspecting storage media, locating recoverable files and restoring data to a separate destination.
+DataRecovery is a Windows desktop application for inspecting storage media, locating recoverable files and restoring data to a separate destination.
 
-> DataRescue is a recovery utility, not a guarantee of recovery. Stop using a drive as soon as data loss is suspected. Never save recovered files back to the source device.
+> DataRecovery is a recovery utility, not a guarantee of recovery. Stop using a drive as soon as data loss is suspected. Never save recovered files back to the source device.
 
 ## Capabilities
 
@@ -37,21 +37,21 @@ The application is designed to open source media read-only. This is not a substi
 ## Build
 
 ```powershell
-dotnet restore RicoRecovery.slnx
-dotnet build RicoRecovery.slnx -c Release --no-restore
-dotnet test tests/RicoRecovery.Tests/RicoRecovery.Tests.csproj -c Release
-dotnet publish src/RicoRecovery.App/RicoRecovery.App.csproj -c Release -r win-x64 --self-contained true -o publish
+dotnet restore DataRecovery.slnx
+dotnet build DataRecovery.slnx -c Release --no-restore
+dotnet test tests/DataRecovery.Tests/DataRecovery.Tests.csproj -c Release
+dotnet publish src/DataRecovery.App/DataRecovery.App.csproj -c Release -r win-x64 --self-contained true -o publish
 ```
 
 ## Project layout
 
-- `src/RicoRecovery.App` — WPF desktop application
-- `src/RicoRecovery.Core` — domain models, safety rules and abstractions
-- `src/RicoRecovery.Storage` — disk enumeration and block access
-- `src/RicoRecovery.FileSystems` — file-system readers and analyzers
-- `src/RicoRecovery.Recovery` — scanning, imaging, reconstruction and restore
-- `src/RicoRecovery.Infrastructure` — logging and infrastructure
-- `tests/RicoRecovery.Tests` — automated tests
+- `src/DataRecovery.App` — WPF desktop application
+- `src/DataRecovery.Core` — domain models, safety rules and abstractions
+- `src/DataRecovery.Storage` — disk enumeration and block access
+- `src/DataRecovery.FileSystems` — file-system readers and analyzers
+- `src/DataRecovery.Recovery` — scanning, imaging, reconstruction and restore
+- `src/DataRecovery.Infrastructure` — logging and infrastructure
+- `tests/DataRecovery.Tests` — automated tests
 
 ## Release
 
@@ -59,4 +59,4 @@ GitHub Actions builds and tests the solution on pushes and pull requests. The Wi
 
 ## Disclaimer
 
-DataRescue is provided as-is. Always maintain a separate backup. The author is not responsible for data loss resulting from use or misuse of the software.
+DataRecovery is provided as-is. Always maintain a separate backup. The author is not responsible for data loss resulting from use or misuse of the software.
