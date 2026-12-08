@@ -61,6 +61,8 @@ public sealed class ImageCreator
             Directory.CreateDirectory(directory);
         }
 
+        EnsureImageDestinationIsNotReparsePoint(fullPath);
+
         using var handle = File.OpenHandle(
             fullPath,
             resumed ? FileMode.Open : FileMode.Create,
@@ -221,6 +223,25 @@ public sealed class ImageCreator
             state.Completed,
             false,
             null);
+    }
+
+    private static void EnsureImageDestinationIsNotReparsePoint(string path)
+    {
+        if (!File.Exists(path) && !Directory.Exists(path))
+        {
+            return;
+        }
+
+        var attributes = File.GetAttributes(path);
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
+        {
+            throw new IOException("Das Zielabbild darf kein symbolischer Link oder anderer Reparse Point sein. Wähle eine normale Datei auf einem separaten Datenträger.");
+        }
+
+        if ((attributes & FileAttributes.Directory) != 0)
+        {
+            throw new IOException("Der Pfad für das Zielabbild verweist auf ein Verzeichnis statt auf eine Datei.");
+        }
     }
 
     private static ImageCreationOptions Normalize(ImageCreationOptions options)

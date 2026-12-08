@@ -233,6 +233,30 @@ public sealed class ImageCreatorTests : IDisposable
     }
 
     [Fact]
+    public async Task ImageCreationRejectsSymbolicLinkWithoutModifyingItsTarget()
+    {
+        Directory.CreateDirectory(directory);
+        var target = ImagePath("target.bin");
+        var link = ImagePath("linked.img");
+        var original = ScanHelper.Pattern(4096);
+        await File.WriteAllBytesAsync(target, original);
+
+        try
+        {
+            File.CreateSymbolicLink(link, target);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or PlatformNotSupportedException or IOException)
+        {
+            return;
+        }
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            new ImageCreator().CreateAsync(new MemoryBlockSource(ScanHelper.Pattern(8192)), link, FastOptions));
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(target));
+    }
+
+    [Fact]
     public async Task EmptySourceCreatesEmptyImage()
     {
         var path = ImagePath("leer.img");
