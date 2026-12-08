@@ -21,7 +21,7 @@ The catalog includes common image, video, audio, document, archive, database, an
 
 | Reconstruction class | Current behavior |
 |---|---|
-| Format-aware extent resolution | JPEG, PNG, GIF, BMP, RIFF/WAV, MP4, Matroska, MPEG program stream, MP3, ADTS/AAC, Ogg, OLE, ZIP, 7z, RAR, TAR, PDF, RTF, SQLite, UTF-8 text with BOM |
+| Format-aware extent resolution | JPEG, PNG, GIF, BMP, RIFF/WAV, MP4, Matroska, MPEG program stream, MP3, ADTS/AAC, Ogg, OLE, ZIP including ZIP64 end records, 7z, RAR, TAR, PDF, RTF, SQLite, UTF-8 text with BOM |
 | Heuristic extent only | Formats registered with the generic unbounded strategy. The scanner estimates an end using the next known signature or a configured size limit and marks the result **Unverified**. This is not reliable reconstruction. |
 | Fragmented-file reconstruction | Not generally available for signature-carved files. A header alone cannot reveal arbitrary fragment order. |
 | Format-specific semantic validation | Available only where a format-specific resolver/validator exists. A recognized header alone does not mean the file opens correctly. |
