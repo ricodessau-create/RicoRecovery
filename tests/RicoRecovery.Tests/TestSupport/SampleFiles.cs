@@ -112,6 +112,54 @@ internal static class SampleFiles
 
     public static byte[] Zip() => CreateZip("a.txt");
 
+    public static byte[] Zip64()
+    {
+        var name = Encoding.ASCII.GetBytes("a.txt");
+        var payload = Encoding.ASCII.GetBytes("zip64-data");
+        var local = new byte[30 + name.Length + payload.Length];
+        ImageWriter.U32(local, 0, 0x04034B50);
+        ImageWriter.U16(local, 4, 45);
+        ImageWriter.U32(local, 18, (uint)payload.Length);
+        ImageWriter.U32(local, 22, (uint)payload.Length);
+        ImageWriter.U16(local, 26, (ushort)name.Length);
+        name.CopyTo(local, 30);
+        payload.CopyTo(local, 30 + name.Length);
+
+        var central = new byte[46 + name.Length];
+        ImageWriter.U32(central, 0, 0x02014B50);
+        ImageWriter.U16(central, 4, 45);
+        ImageWriter.U16(central, 6, 45);
+        ImageWriter.U32(central, 20, (uint)payload.Length);
+        ImageWriter.U32(central, 24, (uint)payload.Length);
+        ImageWriter.U16(central, 28, (ushort)name.Length);
+        name.CopyTo(central, 46);
+
+        var zip64Offset = (ulong)(local.Length + central.Length);
+        var zip64 = new byte[56];
+        ImageWriter.U32(zip64, 0, 0x06064B50);
+        ImageWriter.U64(zip64, 4, 44);
+        ImageWriter.U16(zip64, 12, 45);
+        ImageWriter.U16(zip64, 14, 45);
+        ImageWriter.U64(zip64, 24, 1);
+        ImageWriter.U64(zip64, 32, 1);
+        ImageWriter.U64(zip64, 40, (ulong)central.Length);
+        ImageWriter.U64(zip64, 48, (ulong)local.Length);
+
+        var locator = new byte[20];
+        ImageWriter.U32(locator, 0, 0x07064B50);
+        ImageWriter.U64(locator, 8, zip64Offset);
+        ImageWriter.U32(locator, 16, 1);
+
+        var eocd = new byte[22];
+        ImageWriter.U32(eocd, 0, 0x06054B50);
+        ImageWriter.U16(eocd, 8, ushort.MaxValue);
+        ImageWriter.U16(eocd, 10, ushort.MaxValue);
+        ImageWriter.U32(eocd, 12, uint.MaxValue);
+        ImageWriter.U32(eocd, 16, uint.MaxValue);
+
+        return Concat(local, central, zip64, locator, eocd);
+    }
+
     public static byte[] Docx() => CreateZip("word/document.xml");
 
     public static byte[] Ole()
