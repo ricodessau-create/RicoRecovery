@@ -59,7 +59,6 @@ public static class SignatureCatalog
         Make("DICOM", "dcm", FileCategory.Other, Ascii("DICM"), ExtentStrategy.Unbounded, 132, 4 * GiB, 128),
         Make("Windows Registry Hive", "dat", FileCategory.Other, Ascii("regf"), ExtentStrategy.Unbounded, 4096, 2 * GiB),
         Make("Outlook PST / OST", "pst", FileCategory.Other, Ascii("!BDN"), ExtentStrategy.Unbounded, 512, 64 * GiB),
-        Make("Virtual Hard Disk (VHD)", "vhd", FileCategory.Other, Ascii("conectix"), ExtentStrategy.Unbounded, 512, 64 * GiB),
         Make("Virtual Hard Disk (VHDX)", "vhdx", FileCategory.Other, Ascii("vhdxfile"), ExtentStrategy.Unbounded, 64 * 1024, 64 * GiB),
         Make("SQLite Journal", "journal", FileCategory.Database, [0xD9, 0xD5, 0x05, 0xF9, 0x20, 0xA1, 0x63, 0xD7], ExtentStrategy.Unbounded, 28, 4 * GiB),
         Make("Java Class", "class", FileCategory.Other, [0xCA, 0xFE, 0xBA, 0xBE], ExtentStrategy.Unbounded, 10, 64 * MiB),
