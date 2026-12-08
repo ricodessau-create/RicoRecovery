@@ -30,7 +30,7 @@ public sealed class ScanSessionRunnerTests : IDisposable
         Assert.Equal(1.0, session.Progress);
         Assert.Equal(2, session.FilesFound);
         Assert.Equal(1, session.DeletedFound);
-        Assert.Equal("None", session.PartitionScheme);
+        Assert.Equal("Mbr", session.PartitionScheme);
         Assert.Equal(FileSystemType.Fat16, Assert.Single(session.Volumes).Type);
         Assert.Equal("TESTVOL", session.Volumes[0].Label);
         Assert.Equal(1.0, progress.Reports[^1].Fraction);
@@ -164,8 +164,9 @@ public sealed class ScanSessionRunnerTests : IDisposable
     public async Task PartitionAnalysisStoresTheFoundFileSystems()
     {
         var store = new SessionStore(root);
-        var disk = new byte[3 * MiB];
-        new Fat16ImageBuilder().Image.CopyTo(disk, 1 * MiB);
+        var image = new Fat16ImageBuilder().Image;
+        var disk = new byte[image.Length + 1 * MiB];
+        image.CopyTo(disk, 1 * MiB);
 
         var session = await Runner(store).RunPartitionAnalysisAsync(new MemoryBlockSource(disk), "disk:5");
 
