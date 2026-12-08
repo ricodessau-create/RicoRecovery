@@ -18,6 +18,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly NavigationItemViewModel progressItem;
     private readonly NavigationItemViewModel foundFilesItem;
     private readonly NavigationItemViewModel previewItem;
+    private readonly NavigationItemViewModel recoveryItem;
     private readonly bool isAdministrator;
     private PageViewModel currentPage;
     private bool suppress;
@@ -35,6 +36,7 @@ public sealed class MainViewModel : ObservableObject
         progressItem = new NavigationItemViewModel(PageId.ScanProgress, "Scanfortschritt", "\uE916", false, "Es wurde noch kein Scan gestartet.");
         foundFilesItem = new NavigationItemViewModel(PageId.FoundFiles, "Gefundene Dateien", "\uE8A5", false, "Nach einem Scan verfügbar.");
         previewItem = new NavigationItemViewModel(PageId.Preview, "Dateivorschau", "\uE7B3", false, "Wähle zuerst eine Datei aus.");
+        recoveryItem = new NavigationItemViewModel(PageId.Recovery, "Wiederherstellung", "\uE8B7", false, "Wähle wiederherstellbare Dateien aus.");
 
         NavigationItems =
         [
@@ -44,7 +46,7 @@ public sealed class MainViewModel : ObservableObject
             progressItem,
             foundFilesItem,
             previewItem,
-            new NavigationItemViewModel(PageId.Recovery, "Wiederherstellung", "\uE8B7", false, NotAvailable),
+            recoveryItem,
             new NavigationItemViewModel(PageId.Images, "Datenträgerabbilder", "\uE8C8", false, NotAvailable),
             new NavigationItemViewModel(PageId.Logs, "Scanprotokolle", "\uE8FD", false, NotAvailable)
         ];
@@ -122,6 +124,7 @@ public sealed class MainViewModel : ObservableObject
             PageId.ScanProgress => new ScanProgressViewModel(services, state),
             PageId.FoundFiles => new FoundFilesViewModel(services, state),
             PageId.Preview => new PreviewViewModel(state),
+            PageId.Recovery => new RecoveryViewModel(services, state),
             _ => null
         };
 
@@ -160,5 +163,6 @@ public sealed class MainViewModel : ObservableObject
         progressItem.Badge = state.ProgressBadge;
         foundFilesItem.IsEnabled = state.LastSessionId is not null;
         previewItem.IsEnabled = state.SelectedEntry is not null && state.Source is not null;
+        recoveryItem.IsEnabled = state.SelectedEntries.Count > 0 && state.Source is not null;
     }
 }
