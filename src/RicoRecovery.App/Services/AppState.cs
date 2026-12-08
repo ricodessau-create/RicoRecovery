@@ -1,0 +1,53 @@
+using RicoRecovery.App.Mvvm;
+using RicoRecovery.Core.Models;
+
+namespace RicoRecovery.App.Services;
+
+public sealed class AppState : ObservableObject
+{
+    private ScanSource? source;
+    private Guid? lastSessionId;
+    private bool isScanRunning;
+    private string statusText = "Bereit";
+    private string progressBadge = string.Empty;
+
+    public event Action<PageId>? NavigationRequested;
+
+    public ScanSource? Source
+    {
+        get => source;
+        set => SetProperty(ref source, value);
+    }
+
+    public Guid? LastSessionId
+    {
+        get => lastSessionId;
+        set => SetProperty(ref lastSessionId, value);
+    }
+
+    public bool IsScanRunning
+    {
+        get => isScanRunning;
+        set => SetProperty(ref isScanRunning, value);
+    }
+
+    public string StatusText
+    {
+        get => statusText;
+        set => SetProperty(ref statusText, value);
+    }
+
+    public string ProgressBadge
+    {
+        get => progressBadge;
+        set => SetProperty(ref progressBadge, value);
+    }
+
+    public ScanMethod PreferredMethod { get; set; } = ScanMethod.QuickScan;
+
+    public ScanRequest? PendingScan { get; set; }
+
+    public Guid? PendingResume { get; set; }
+
+    public void Navigate(PageId page) => NavigationRequested?.Invoke(page);
+}
