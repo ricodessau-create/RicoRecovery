@@ -68,6 +68,7 @@
         <DockPanel Margin="0,0,0,20">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                 <Button Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Content="Aktualisieren" />
+                <Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding CreateImageCommand}" Content="Abbild erstellen …" />
                 <Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding OpenImageCommand}" Content="Abbilddatei öffnen …" />
             </StackPanel>
             <StackPanel>
