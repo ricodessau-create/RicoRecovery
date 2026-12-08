@@ -1,8 +1,8 @@
-# DataRecue by RicoDessau
+# DataRescue by RicoDessau
 
 **Windows-Datenrettung – lokal, transparent und ohne Abo.**
 
-DataRecue ist eine Windows-Desktop-Anwendung zum Analysieren von Datenträgern, Auffinden wiederherstellbarer Dateien und Speichern gefundener Daten auf einem separaten Zielmedium.
+DataRescue ist eine Windows-Desktop-Anwendung zum Analysieren von Datenträgern, Auffinden wiederherstellbarer Dateien und Speichern gefundener Daten auf einem separaten Zielmedium.
 
 > Wichtig: Eine Datenrettung kann nie garantiert werden. Bei Datenverlust die betroffene Festplatte möglichst sofort nicht mehr verwenden. Wiederhergestellte Dateien niemals auf das Quelllaufwerk schreiben.
 
@@ -36,7 +36,7 @@ Die Anwendung ist darauf ausgelegt, Quelldatenträger schreibgeschützt zu öffn
 
 ## Download und Start
 
-Nach Veröffentlichung eines Versions-Tags findest du das Windows-x64-Paket inklusive SHA-256-Prüfsumme unter [GitHub Releases](https://github.com/ricodessau-create/RicoRecovery/releases). Entpacke die ZIP-Datei vollständig in einen eigenen Ordner und starte anschließend `DataRecue.exe`. Für den direkten Zugriff auf physische Datenträger können Administratorrechte erforderlich sein. Der zugehörige Actions-Build bleibt zusätzlich 90 Tage als Artefakt verfügbar.
+Nach Veröffentlichung eines Versions-Tags findest du das Windows-x64-Paket inklusive SHA-256-Prüfsumme unter [GitHub Releases](https://github.com/ricodessau-create/RicoRecovery/releases). Entpacke die ZIP-Datei vollständig in einen eigenen Ordner und starte anschließend `DataRescue.exe`. Für den direkten Zugriff auf physische Datenträger können Administratorrechte erforderlich sein. Der zugehörige Actions-Build bleibt zusätzlich 90 Tage als Artefakt verfügbar.
 
 ## Entwicklung
 
@@ -61,6 +61,6 @@ dotnet publish src/RicoRecovery.App/RicoRecovery.App.csproj -c Release -r win-x6
 
 ## Lizenz und Nutzung
 
-DataRecue wird zunächst kostenlos und ohne Abo für den privaten Test bereitgestellt. Es wird ohne Gewähr bereitgestellt. Vor jedem Rettungsversuch sollte nach Möglichkeit ein separates Abbild erstellt werden. RicoDessau übernimmt keine Garantie für eine erfolgreiche Wiederherstellung oder Haftung für Datenverluste durch die Nutzung.
+DataRescue wird zunächst kostenlos und ohne Abo für den privaten Test bereitgestellt. Es wird ohne Gewähr bereitgestellt. Vor jedem Rettungsversuch sollte nach Möglichkeit ein separates Abbild erstellt werden. RicoDessau übernimmt keine Garantie für eine erfolgreiche Wiederherstellung oder Haftung für Datenverluste durch die Nutzung.
 
-**DataRecue by RicoDessau**
+**DataRescue by RicoDessau**

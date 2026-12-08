@@ -43,7 +43,7 @@ jobs:
           Copy-Item docs/ERSTE_SCHRITTE_DE.md publish/ERSTE_SCHRITTE_DE.md
           Copy-Item docs/DATEIFORMATE_UND_GRENZEN_DE.md publish/DATEIFORMATE_UND_GRENZEN_DE.md
           @(
-            "Product=DataRecue by RicoDessau"
+            "Product=DataRescue by RicoDessau"
             "Ref=$env:GITHUB_REF"
             "Commit=$env:GITHUB_SHA"
             "BuildUtc=$((Get-Date).ToUniversalTime().ToString('o'))"
@@ -52,18 +52,18 @@ jobs:
       - name: Create ZIP and SHA-256 checksum
         shell: pwsh
         run: |
-          Compress-Archive -Path publish/* -DestinationPath DataRecue-win-x64.zip -CompressionLevel Optimal
-          $hash = (Get-FileHash DataRecue-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  DataRecue-win-x64.zip" | Set-Content DataRecue-win-x64.sha256 -Encoding ascii
+          Compress-Archive -Path publish/* -DestinationPath DataRescue-win-x64.zip -CompressionLevel Optimal
+          $hash = (Get-FileHash DataRescue-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  DataRescue-win-x64.zip" | Set-Content DataRescue-win-x64.sha256 -Encoding ascii
 
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: DataRecue-win-x64
+          name: DataRescue-win-x64
           path: |
             publish/
-            DataRecue-win-x64.zip
-            DataRecue-win-x64.sha256
+            DataRescue-win-x64.zip
+            DataRescue-win-x64.sha256
           if-no-files-found: error
           retention-days: 90
 
@@ -76,8 +76,8 @@ jobs:
           $tag = $env:GITHUB_REF_NAME
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag DataRecue-win-x64.zip DataRecue-win-x64.sha256 --clobber
+            gh release upload $tag DataRescue-win-x64.zip DataRescue-win-x64.sha256 --clobber
           }
           else {
-            gh release create $tag DataRecue-win-x64.zip DataRecue-win-x64.sha256 --verify-tag --title "DataRecue by RicoDessau $tag" --generate-notes
+            gh release create $tag DataRescue-win-x64.zip DataRescue-win-x64.sha256 --verify-tag --title "DataRescue by RicoDessau $tag" --generate-notes
           }

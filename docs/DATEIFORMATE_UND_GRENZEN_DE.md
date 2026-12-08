@@ -1,6 +1,6 @@
 # Dateiformate und technische Grenzen
 
-DataRecue kombiniert Dateisystemanalyse mit Signatur-Carving. Diese Verfahren liefern unterschiedliche Arten von Ergebnissen.
+DataRescue kombiniert Dateisystemanalyse mit Signatur-Carving. Diese Verfahren liefern unterschiedliche Arten von Ergebnissen.
 
 ## Dateisystemanalyse
 

@@ -1,10 +1,10 @@
-# Erste Schritte – DataRecue by RicoDessau
+# Erste Schritte – DataRescue by RicoDessau
 
 **Wichtig:** Wenn Daten fehlen, beende die Nutzung des betroffenen Datenträgers sofort. Jeder weitere Schreibvorgang kann Daten überschreiben.
 
 ## Empfohlener Ablauf
 
-1. Starte DataRecue auf einem anderen Laufwerk als dem betroffenen Datenträger.
+1. Starte DataRescue auf einem anderen Laufwerk als dem betroffenen Datenträger.
 2. Wenn möglich, erstelle zunächst ein vollständiges Datenträgerabbild auf einem separaten Laufwerk.
 3. Scanne bevorzugt das Abbild, damit das Original nicht unnötig belastet wird.
 4. Nutze zuerst den Schnellscan, wenn Dateisystemstrukturen noch vorhanden sein könnten.
