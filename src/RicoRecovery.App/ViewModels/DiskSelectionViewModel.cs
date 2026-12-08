@@ -245,7 +245,7 @@ public sealed class DiskSelectionViewModel : PageViewModel
             }
 
             state.StatusText = "Abbilderstellung abgeschlossen";
-            MessageBox.Show(summary, "DataRecovery – Abbild fertig", MessageBoxButton.OK,
+            MessageBox.Show(summary, "DataRescue – Abbild fertig", MessageBoxButton.OK,
                 result.BadRanges.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
