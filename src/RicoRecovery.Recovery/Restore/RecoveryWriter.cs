@@ -117,6 +117,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
 
         Directory.CreateDirectory(root);
         var results = new List<RecoveryFileResult>();
+        var seenHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long written = 0;
 
         foreach (var file in files)
@@ -165,6 +166,13 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
                 }
 
                 var hashText = hash is null ? null : Convert.ToHexString(hash.GetHashAndReset());
+                if (options.SkipDuplicates && hashText is not null && !seenHashes.Add(hashText))
+                {
+                    TryDelete(target);
+                    results.Add(new RecoveryFileResult(sourceName, null, RecoveryOutcome.SkippedDuplicate, 0, 0, hashText,
+                        "Inhaltsgleich mit einem zuvor wiederhergestellten Signaturfund, nicht erneut gespeichert."));
+                    continue;
+                }
                 results.Add(new RecoveryFileResult(sourceName, target, RecoveryOutcome.Recovered, copied, 0, hashText,
                     $"Signaturfund ({file.Integrity}) als Rohdaten wiederhergestellt."));
                 written += copied;
