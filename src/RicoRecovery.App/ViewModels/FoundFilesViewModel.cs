@@ -118,12 +118,22 @@ public sealed class FoundFilesViewModel : PageViewModel
 
     private void OpenRecovery()
     {
+        if (state.Source?.Key != state.ResultsSourceKey)
+        {
+            StatusText = "Wähle zuerst die ursprüngliche Scanquelle erneut aus.";
+            return;
+        }
         state.SelectedEntries = Files.Where(item => item.IsSelected && item.Entry is not null).Select(item => item.Entry!).ToList();
         state.Navigate(PageId.Recovery);
     }
 
     private void OpenPreview()
     {
+        if (state.Source?.Key != state.ResultsSourceKey)
+        {
+            StatusText = "Wähle zuerst die ursprüngliche Scanquelle erneut aus.";
+            return;
+        }
         var selected = Files.FirstOrDefault(item => item.IsSelected && item.Entry is not null);
         if (selected?.Entry is null) return;
         state.SelectedEntry = selected.Entry;
