@@ -157,7 +157,7 @@ public sealed class DiskSelectionViewModel : PageViewModel
 
     private async Task CreateImageAsync()
     {
-        if (selectedSource?.Source.Disk is not { } disk)
+        if (selectedSource?.Source is not { Disk: { } disk } sourceToImage)
         {
             ErrorText = "Wähle zuerst einen physischen Datenträger aus.";
             return;
@@ -227,7 +227,7 @@ public sealed class DiskSelectionViewModel : PageViewModel
 
         try
         {
-            using var source = await selectedSource.Source.OpenAsync(CancellationToken.None).ConfigureAwait(true);
+            using var source = await sourceToImage.OpenAsync(CancellationToken.None).ConfigureAwait(true);
             var progress = new Progress<ScanProgress>(value =>
                 state.StatusText = $"Datenträgerabbild: {value.Fraction:P0}");
 
