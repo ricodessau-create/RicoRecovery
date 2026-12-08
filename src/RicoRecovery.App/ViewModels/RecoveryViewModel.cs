@@ -1,0 +1,162 @@
+using Microsoft.Win32;
+using System.Windows.Input;
+using RicoRecovery.App.Mvvm;
+using RicoRecovery.App.Services;
+using RicoRecovery.Core.Models;
+using RicoRecovery.Core.Safety;
+using RicoRecovery.Recovery.Restore;
+
+namespace RicoRecovery.App.ViewModels;
+
+public sealed class RecoveryViewModel : PageViewModel
+{
+    private readonly AppServices services;
+    private readonly AppState state;
+    private string destination = string.Empty;
+    private string status = "Wähle einen Zielordner auf einem anderen physischen Datenträger.";
+    private string safetyText = string.Empty;
+    private string resultText = string.Empty;
+    private bool acknowledgeWarnings;
+    private bool isRunning;
+    private double progress;
+
+    public RecoveryViewModel(AppServices services, AppState state)
+        : base("Wiederherstellung", "Gerettete Dateien werden ausschließlich in den gewählten Zielordner geschrieben.")
+    {
+        this.services = services;
+        this.state = state;
+        BrowseCommand = new RelayCommand(ChooseDestination);
+        StartCommand = new RelayCommand(() => _ = StartAsync(), CanStart);
+        BackCommand = new RelayCommand(() => state.Navigate(PageId.FoundFiles));
+    }
+
+    public ICommand BrowseCommand { get; }
+    public ICommand StartCommand { get; }
+    public ICommand BackCommand { get; }
+    public string Destination { get => destination; private set => SetProperty(ref destination, value); }
+    public string Status { get => status; private set => SetProperty(ref status, value); }
+    public string SafetyText { get => safetyText; private set => SetProperty(ref safetyText, value); }
+    public string ResultText { get => resultText; private set => SetProperty(ref resultText, value); }
+    public bool AcknowledgeWarnings
+    {
+        get => acknowledgeWarnings;
+        set { if (SetProperty(ref acknowledgeWarnings, value)) ((RelayCommand)StartCommand).RaiseCanExecuteChanged(); }
+    }
+    public bool IsRunning { get => isRunning; private set { if (SetProperty(ref isRunning, value)) ((RelayCommand)StartCommand).RaiseCanExecuteChanged(); } }
+    public double Progress { get => progress; private set => SetProperty(ref progress, value); }
+    public int SelectedCount => state.SelectedEntries.Count;
+
+    public override void OnNavigatedTo()
+    {
+        OnPropertyChanged(nameof(SelectedCount));
+        EvaluateSafety();
+    }
+
+    private void ChooseDestination()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Wiederherstellungs-Zielordner auswählen",
+            Multiselect = false
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            Destination = dialog.FolderName;
+            AcknowledgeWarnings = false;
+            EvaluateSafety();
+        }
+    }
+
+    private SafetyReport? EvaluateSafety()
+    {
+        if (string.IsNullOrWhiteSpace(Destination) || state.Source is not { } source)
+        {
+            SafetyText = "Bitte wähle zuerst einen Zielordner und stelle sicher, dass die ursprüngliche Scanquelle ausgewählt ist.";
+            return null;
+        }
+
+        var sourceDisks = source.Disk is { } disk
+            ? new[] { disk.Index }
+            : source.ImagePath is { } imagePath
+                ? services.Topology.DiskIndicesOfPath(imagePath)
+                : Array.Empty<int>();
+        var report = services.Safety.EvaluateDestination(
+            Destination,
+            sourceDisks,
+            source.ImagePath,
+            state.SelectedEntries.Sum(entry => entry.Size));
+
+        SafetyText = report.Findings.Count == 0
+            ? "Zielprüfung erfolgreich: keine Sicherheitswarnungen."
+            : string.Join(Environment.NewLine, report.Findings.Select(finding => $"{finding.Severity}: {finding.Message}"));
+
+        return report;
+    }
+
+    private bool CanStart()
+    {
+        if (IsRunning || state.SelectedEntries.Count == 0 || string.IsNullOrWhiteSpace(Destination) || state.Source is null)
+            return false;
+        var report = EvaluateSafety();
+        return report is not null && !report.IsBlocked
+            && (report.PendingAcknowledgements(new HashSet<string>()).Count == 0 || AcknowledgeWarnings);
+    }
+
+    private async Task StartAsync()
+    {
+        var report = EvaluateSafety();
+        if (report is null || report.IsBlocked)
+        {
+            Status = "Wiederherstellung gesperrt. Bitte behebe die Sicherheitsprobleme.";
+            return;
+        }
+        if (report.PendingAcknowledgements(new HashSet<string>()).Count > 0 && !AcknowledgeWarnings)
+        {
+            Status = "Bitte bestätige die angezeigten Sicherheitswarnungen.";
+            return;
+        }
+        if (state.Source is not { } source || state.LastSessionId is not { } sessionId)
+        {
+            Status = "Die ursprüngliche Scanquelle oder Sitzung ist nicht verfügbar. Bitte wähle den Datenträger erneut und scanne erneut.";
+            return;
+        }
+
+        IsRunning = true;
+        Progress = 0;
+        ResultText = string.Empty;
+        Status = "Wiederherstellung läuft …";
+        try
+        {
+            using var block = await source.OpenAsync(CancellationToken.None);
+            var acknowledged = report.Findings.Where(finding => finding.RequiresAcknowledgement)
+                .Select(finding => finding.Code).ToHashSet(StringComparer.Ordinal);
+            var options = new RecoveryOptions(
+                Destination,
+                PreserveStructure: true,
+                ComputeHash: true,
+                SkipDuplicates: true,
+                IncludePartiallyDamaged: false,
+                source.Disk is { } physical ? new[] { physical.Index } : source.ImagePath is { } path ? services.Topology.DiskIndicesOfPath(path) : Array.Empty<int>(),
+                source.ImagePath,
+                acknowledged);
+            var items = state.SelectedEntries
+                .Select(entry => new RecoveryItem(entry, RicoRecovery.Core.Evaluation.RecoverabilityEvaluator.Evaluate(entry)))
+                .ToList();
+            var progress = new Progress<ScanProgress>(value => Progress = Math.Clamp(value.Fraction * 100, 0, 100));
+            var writer = new RecoveryWriter(services.Safety);
+            var recovery = await writer.RecoverAsync(block, items, options, progress);
+            await services.Runner.RecordRecoveryAsync(sessionId, recovery);
+            ResultText = $"{recovery.Recovered:N0} wiederhergestellt · {recovery.Failed:N0} fehlgeschlagen · {recovery.Skipped:N0} übersprungen · {recovery.BytesWritten:N0} Bytes geschrieben.";
+            Status = recovery.Failed == 0 ? "Wiederherstellung abgeschlossen." : "Wiederherstellung mit Fehlern abgeschlossen.";
+            Progress = 100;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
+        {
+            Status = "Wiederherstellung abgebrochen: " + exception.Message;
+        }
+        finally
+        {
+            IsRunning = false;
+        }
+    }
+}
