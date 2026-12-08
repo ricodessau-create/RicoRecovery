@@ -60,7 +60,7 @@ public sealed class FragmentReconstructor
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(entry);
 
-        if (entry.IsDirectory || entry.ResidentData is not null || entry.Size <= 0 || entry.DataRuns.Count == 0 || entry.DataRuns[0].IsSparse)
+        if (entry.IsDirectory || entry.ResidentData is not null || entry.Size <= 0 || entry.DataRuns.Count == 0)
         {
             return null;
         }
@@ -104,6 +104,11 @@ public sealed class FragmentReconstructor
         // If deletion destroyed part of the allocation map (for example a freed FAT chain),
         // fall back to the deliberately limited two-fragment heuristic.
         var first = entry.DataRuns[0];
+        if (first.IsSparse)
+        {
+            return null;
+        }
+
         var window = await SourceReader.ReadAvailableAsync(source, first.Offset, matcher.WindowBytes, cancellationToken).ConfigureAwait(false);
         var signature = matcher.Match(window);
 
