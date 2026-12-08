@@ -28,6 +28,9 @@
         <DataTemplate DataType="{x:Type vm:ScanProgressViewModel}">
             <views:ScanProgressView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FoundFilesViewModel}">
+            <views:FoundFilesView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:NavigationItemViewModel}">
             <Grid>
                 <Grid.ColumnDefinitions>
