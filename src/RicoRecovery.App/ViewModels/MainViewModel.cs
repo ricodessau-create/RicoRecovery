@@ -15,7 +15,9 @@ public sealed class MainViewModel : ObservableObject
     private readonly AppState state;
     private readonly Dictionary<PageId, PageViewModel> pages = [];
     private readonly NavigationItemViewModel methodsItem;
-    private readonly NavigationItemViewModel progressItem;\n    private readonly NavigationItemViewModel foundFilesItem;
+    private readonly NavigationItemViewModel progressItem;
+    private readonly NavigationItemViewModel foundFilesItem;
+    private readonly NavigationItemViewModel foundFilesItem;
     private readonly bool isAdministrator;
     private PageViewModel currentPage;
     private bool suppress;
@@ -31,6 +33,7 @@ public sealed class MainViewModel : ObservableObject
 
         methodsItem = new NavigationItemViewModel(PageId.ScanMethods, "Scanverfahren", "\uE721", false, "Wähle zuerst einen Datenträger.");
         progressItem = new NavigationItemViewModel(PageId.ScanProgress, "Scanfortschritt", "\uE916", false, "Es wurde noch kein Scan gestartet.");
+        foundFilesItem = new NavigationItemViewModel(PageId.FoundFiles, "Gefundene Dateien", "\uE8A5", false, "Nach einem Scan verfügbar.");
 
         NavigationItems =
         [
@@ -38,7 +41,7 @@ public sealed class MainViewModel : ObservableObject
             new NavigationItemViewModel(PageId.DiskSelection, "Datenträgerauswahl", "\uEDA2", true),
             methodsItem,
             progressItem,
-            new NavigationItemViewModel(PageId.FoundFiles, "Gefundene Dateien", "\uE8A5", false, NotAvailable),
+            foundFilesItem,
             new NavigationItemViewModel(PageId.Preview, "Dateivorschau", "\uE7B3", false, NotAvailable),
             new NavigationItemViewModel(PageId.Recovery, "Wiederherstellung", "\uE8B7", false, NotAvailable),
             new NavigationItemViewModel(PageId.Images, "Datenträgerabbilder", "\uE8C8", false, NotAvailable),
@@ -115,7 +118,9 @@ public sealed class MainViewModel : ObservableObject
             PageId.Home => new HomeViewModel(services, state),
             PageId.DiskSelection => new DiskSelectionViewModel(services, state),
             PageId.ScanMethods => new ScanMethodViewModel(services, state),
-            PageId.ScanProgress => new ScanProgressViewModel(services, state),\n            PageId.FoundFiles => new FoundFilesViewModel(services, state),
+            PageId.ScanProgress => new ScanProgressViewModel(services, state),
+            PageId.FoundFiles => new FoundFilesViewModel(services, state),
+            PageId.FoundFiles => new FoundFilesViewModel(services, state),
             _ => null
         };
 
@@ -151,6 +156,8 @@ public sealed class MainViewModel : ObservableObject
     {
         methodsItem.IsEnabled = state.Source is not null;
         progressItem.IsEnabled = state.LastSessionId is not null || state.IsScanRunning;
-        progressItem.Badge = state.ProgressBadge;\n        foundFilesItem.IsEnabled = state.LastSessionId is not null;
+        progressItem.Badge = state.ProgressBadge;
+        foundFilesItem.IsEnabled = state.LastSessionId is not null;
+        foundFilesItem.IsEnabled = state.LastSessionId is not null;
     }
 }
