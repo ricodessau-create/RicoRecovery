@@ -53,6 +53,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
 
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.DestinationDirectory));
         Directory.CreateDirectory(root);
+        EnsureNoReparsePoints(root);
 
         await LogAsync("Info", $"Wiederherstellung gestartet: {selected.Count} Dateien, {totalBytes} Bytes, Ziel {root}.", cancellationToken).ConfigureAwait(false);
 
@@ -116,6 +117,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
         }
 
         Directory.CreateDirectory(root);
+        EnsureNoReparsePoints(root);
         var results = new List<RecoveryFileResult>();
         var seenHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long written = 0;
@@ -224,7 +226,9 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
             }
 
             target = MakeUnique(target);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            var targetDirectory = Path.GetDirectoryName(target)!;
+            Directory.CreateDirectory(targetDirectory);
+            EnsureNoReparsePoints(targetDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -305,6 +309,35 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
             TryDelete(target);
 
             return Failed(entry, "Schreiben fehlgeschlagen: " + exception.Message);
+        }
+    }
+
+    private static void EnsureNoReparsePoints(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        var volumeRoot = Path.GetPathRoot(fullPath);
+
+        if (string.IsNullOrEmpty(volumeRoot))
+        {
+            throw new IOException("Der Zielpfad besitzt kein gültiges Stammverzeichnis.");
+        }
+
+        var current = volumeRoot;
+        var remainder = fullPath[volumeRoot.Length..];
+
+        foreach (var segment in remainder.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+
+            if (!Directory.Exists(current))
+            {
+                continue;
+            }
+
+            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new IOException($"Der Wiederherstellungspfad enthält einen symbolischen Link oder eine Verzeichnis-Verknüpfung: {current}");
+            }
         }
     }
 
