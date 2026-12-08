@@ -9,8 +9,6 @@ namespace RicoRecovery.App.ViewModels;
 
 public sealed class MainViewModel : ObservableObject
 {
-    private const string NotAvailable = "Diese Ansicht folgt im nächsten Entwicklungsschritt.";
-
     private readonly AppServices services;
     private readonly AppState state;
     private readonly Dictionary<PageId, PageViewModel> pages = [];
