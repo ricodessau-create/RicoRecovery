@@ -1,3 +1,4 @@
+using System.IO;
 using RicoRecovery.Core.Abstractions;
 using RicoRecovery.Core.Safety;
 using RicoRecovery.FileSystems;
