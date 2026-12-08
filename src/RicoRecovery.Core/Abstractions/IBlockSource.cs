@@ -4,6 +4,8 @@ public interface IBlockSource : IDisposable
 {
     string DisplayName { get; }
 
+    string SourceIdentity => DisplayName;
+
     long Length { get; }
 
     int SectorSize { get; }
