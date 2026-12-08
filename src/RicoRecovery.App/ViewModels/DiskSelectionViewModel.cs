@@ -157,7 +157,8 @@ public sealed class DiskSelectionViewModel : PageViewModel
 
     private async Task CreateImageAsync()
     {
-        if (selectedSource?.Source is not { Disk: { } disk } sourceToImage)
+        var sourceToImage = selectedSource?.Source;
+        if (sourceToImage?.Disk is not { } disk)
         {
             ErrorText = "Wähle zuerst einen physischen Datenträger aus.";
             return;
