@@ -1,5 +1,7 @@
 using System.IO;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using RicoRecovery.App.Mvvm;
 using RicoRecovery.App.Services;
 using RicoRecovery.Core.Models;
@@ -17,6 +19,7 @@ public sealed class PreviewViewModel : PageViewModel
     private string kindText = string.Empty;
     private string? warning;
     private bool isLoading;
+    private ImageSource? previewImage;
 
     public PreviewViewModel(AppState state) : base("Dateivorschau", "Sichere Vorschau – die Quelldatei wird nicht verändert.")
     {
@@ -34,6 +37,8 @@ public sealed class PreviewViewModel : PageViewModel
     public string? Warning { get => warning; private set { if (SetProperty(ref warning, value)) OnPropertyChanged(nameof(HasWarning)); } }
     public bool HasWarning => !string.IsNullOrWhiteSpace(warning);
     public bool IsLoading { get => isLoading; private set => SetProperty(ref isLoading, value); }
+    public ImageSource? PreviewImage { get => previewImage; private set => SetProperty(ref previewImage, value); }
+    public bool HasImagePreview => PreviewImage is not null;
 
     public override void OnNavigatedTo()
     {
@@ -54,6 +59,7 @@ public sealed class PreviewViewModel : PageViewModel
         IsLoading = true;
         PreviewText = string.Empty;
         HexDump = string.Empty;
+        PreviewImage = null;
         Warning = null;
         try
         {
@@ -62,6 +68,24 @@ public sealed class PreviewViewModel : PageViewModel
             KindText = $"{content.Kind} · .{content.Extension} · {content.TotalSize:N0} Bytes";
             PreviewText = content.Text ?? string.Empty;
             HexDump = content.HexDump;
+            if (content.Kind == PreviewKind.Image && content.Data.Length > 0)
+            {
+                try
+                {
+                    var bitmap = new BitmapImage();
+                    using var imageStream = new MemoryStream(content.Data);
+                    bitmap.BeginInit();
+                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                    bitmap.StreamSource = imageStream;
+                    bitmap.EndInit();
+                    bitmap.Freeze();
+                    PreviewImage = bitmap;
+                }
+                catch (Exception imageException) when (imageException is IOException or NotSupportedException or InvalidOperationException)
+                {
+                    Warning = "Das Bildformat konnte nicht dargestellt werden: " + imageException.Message;
+                }
+            }
             Warning = content.Warning;
             Status = content.Kind switch
             {
