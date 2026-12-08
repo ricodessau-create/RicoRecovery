@@ -194,6 +194,33 @@ public sealed class RecoveryWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task RecoveryRefusesDirectorySymlinksThatEscapeTheDestination()
+    {
+        var data = "hallo"u8.ToArray();
+        var outside = Path.Combine(root, "außerhalb");
+        Directory.CreateDirectory(Destination);
+        Directory.CreateDirectory(outside);
+
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Combine(Destination, "DOCS"), outside);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or PlatformNotSupportedException or IOException)
+        {
+            return;
+        }
+
+        var entry = new FileSystemEntry("escape.bin", "/DOCS/escape.bin", data.Length, false, false, null,
+            FileSystemType.Unknown, DataAvailability.Allocated, [new DataRun(0, data.Length, false)], null, null);
+        var item = new RecoveryItem(entry, RecoverabilityEvaluator.Evaluate(entry));
+
+        var report = await Writer().RecoverAsync(new MemoryBlockSource(data), [item], Options());
+
+        Assert.Equal(RecoveryOutcome.Failed, Assert.Single(report.Files).Outcome);
+        Assert.Empty(Directory.GetFiles(outside));
+    }
+
+    [Fact]
     public async Task CancellationRemovesThePartialFile()
     {
         var data = ScanHelper.Pattern(1024).SelectMany(value => Enumerable.Repeat(value, 3 * 1024)).ToArray();
