@@ -8,5 +8,7 @@ public sealed record ImageCreationState(
     bool Completed,
     IReadOnlyList<BadRange> BadRanges)
 {
-    public const int CurrentVersion = 1;
+    public string SourceIdentity { get; init; } = string.Empty;
+
+    public const int CurrentVersion = 2;
 }
