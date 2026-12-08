@@ -1,3 +1,4 @@
+using System.IO;
 using Microsoft.Win32;
 using System.Windows.Input;
 using RicoRecovery.App.Mvvm;
