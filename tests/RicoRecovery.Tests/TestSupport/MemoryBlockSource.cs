@@ -2,9 +2,9 @@ using RicoRecovery.Core.Abstractions;
 
 namespace RicoRecovery.Tests.TestSupport;
 
-internal sealed class MemoryBlockSource(byte[] data, int sectorSize = 512) : IBlockSource
+internal sealed class MemoryBlockSource(byte[] data, int sectorSize = 512, string displayName = "Speicherabbild") : IBlockSource
 {
-    public string DisplayName => "Speicherabbild";
+    public string DisplayName => displayName;
 
     public long Length => data.Length;
 
