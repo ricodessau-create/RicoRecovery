@@ -75,6 +75,11 @@ public sealed class FoundFilesViewModel : PageViewModel
                 StatusText = "Die Scan-Sitzung wurde nicht gefunden.";
                 return;
             }
+            state.ResultsSourceKey = session.SourceKey;
+            if (state.Source?.Key != session.SourceKey)
+            {
+                StatusText = "Die Ergebnisse gehören zu einer anderen Quelle. Wähle den ursprünglichen Datenträger oder das ursprüngliche Abbild erneut aus, bevor du Vorschau oder Wiederherstellung verwendest.";
+            }
 
             var count = 0;
             await foreach (var item in services.Sessions.ReadItemsAsync(id))
