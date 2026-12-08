@@ -4,20 +4,36 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore RicoRecovery.slnx
+
+      - name: Run release test gate
+        run: dotnet test tests/RicoRecovery.Tests/RicoRecovery.Tests.csproj -c Release --no-restore --logger "console;verbosity=normal"
+
+      - name: Build Release
+        run: dotnet build RicoRecovery.slnx -c Release --no-restore -warnaserror
+
       - name: Publish self-contained Windows x64 app
         run: dotnet publish src/RicoRecovery.App/RicoRecovery.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
       - name: Include customer documentation
         shell: pwsh
         run: |
@@ -26,14 +42,22 @@ jobs:
           Copy-Item docs/BENUTZERHANDBUCH_DE.md publish/BENUTZERHANDBUCH_DE.md
           Copy-Item docs/ERSTE_SCHRITTE_DE.md publish/ERSTE_SCHRITTE_DE.md
           Copy-Item docs/DATEIFORMATE_UND_GRENZEN_DE.md publish/DATEIFORMATE_UND_GRENZEN_DE.md
+          @(
+            "Product=DataRecovery by RicoDessau"
+            "Ref=$env:GITHUB_REF"
+            "Commit=$env:GITHUB_SHA"
+            "BuildUtc=$((Get-Date).ToUniversalTime().ToString('o'))"
+          ) | Set-Content publish/BUILD-INFO.txt -Encoding utf8
+
       - name: Create ZIP and SHA-256 checksum
         shell: pwsh
         run: |
           Compress-Archive -Path publish/* -DestinationPath DataRecovery-win-x64.zip -CompressionLevel Optimal
           $hash = (Get-FileHash DataRecovery-win-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  DataRecovery-win-x64.zip" | Set-Content DataRecovery-win-x64.sha256 -Encoding ascii
-      - name: Upload Windows release
-        uses: actions/upload-artifact@v4
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v7
         with:
           name: DataRecovery-win-x64
           path: |
@@ -41,4 +65,19 @@ jobs:
             DataRecovery-win-x64.zip
             DataRecovery-win-x64.sha256
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+
+      - name: Create or update GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag DataRecovery-win-x64.zip DataRecovery-win-x64.sha256 --clobber
+          }
+          else {
+            gh release create $tag DataRecovery-win-x64.zip DataRecovery-win-x64.sha256 --verify-tag --title "DataRecovery by RicoDessau $tag" --generate-notes
+          }
