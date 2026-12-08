@@ -1,9 +1,9 @@
-<Window x:Class="RicoRecovery.App.Views.MainWindow"
+<Window x:Class="DataRescue.App.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:RicoRecovery.App.ViewModels"
-        xmlns:views="clr-namespace:RicoRecovery.App.Views"
-        Title="RicoRecovery"
+        xmlns:vm="clr-namespace:DataRescue.App.ViewModels"
+        xmlns:views="clr-namespace:DataRescue.App.Views"
+        Title="DataRescue"
         Width="1440"
         Height="900"
         MinWidth="1100"
@@ -66,7 +66,7 @@
                             <TextBlock Text="&#xEDA2;" Style="{StaticResource IconText}" FontSize="20" Foreground="White" HorizontalAlignment="Center" />
                         </Border>
                         <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="RicoRecovery" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="DataRescue" FontSize="16" FontWeight="SemiBold" />
                             <TextBlock Text="{Binding VersionText}" FontSize="12" Foreground="{DynamicResource AccentHoverBrush}" />
                         </StackPanel>
                     </Grid>
