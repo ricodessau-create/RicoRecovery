@@ -206,8 +206,7 @@ public sealed class FoundFileRowViewModel : ObservableObject
     private FoundFileRowViewModel(StoredCarvedFile carved)
     {
         Carved = carved;
-        Assessment = RecoverabilityEvaluator.Evaluate(carved.ToCarvedFile(RicoRecovery.Recovery.Carving.SignatureCatalog.All) ??
-            new CarvedFile(carved.Offset, carved.Length, RicoRecovery.Recovery.Carving.SignatureCatalog.All.First(signature => signature.Name == carved.SignatureName), carved.Extension, carved.Integrity, carved.Note));
+        Assessment = AssessCarved(carved);
         Name = $"{carved.SignatureName}_{carved.Offset:X}.{carved.Extension.TrimStart('.')}";
         Path = $"Tiefenscan · Offset 0x{carved.Offset:X}";
         SizeText = SizeFormatter.Format(carved.Length);
@@ -220,6 +219,18 @@ public sealed class FoundFileRowViewModel : ObservableObject
     }
 
     public static FoundFileRowViewModel FromCarved(StoredCarvedFile carved) => new(carved);
+
+    private static RecoverabilityAssessment AssessCarved(StoredCarvedFile carved)
+    {
+        var status = carved.Integrity switch
+        {
+            IntegrityStatus.Valid => RecoverabilityStatus.VeryGood,
+            IntegrityStatus.Plausible => RecoverabilityStatus.Limited,
+            IntegrityStatus.Truncated or IntegrityStatus.Damaged => RecoverabilityStatus.PartiallyDamaged,
+            _ => RecoverabilityStatus.Uncertain
+        };
+        return new RecoverabilityAssessment(status, [$"Signaturfund mit Integritätsstatus {carved.Integrity}."]);
+    }
 
     public FileSystemEntry? Entry { get; }
     public StoredCarvedFile? Carved { get; }
