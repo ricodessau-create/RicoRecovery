@@ -37,7 +37,7 @@ public sealed class PreviewViewModel : PageViewModel
 
     public override void OnNavigatedTo()
     {
-        if (state.SelectedEntry is not null && state.Source is not null)
+        if (state.SelectedEntry is not null && state.Source?.Key == state.ResultsSourceKey)
             _ = LoadAsync();
         else
             Status = "Die Vorschau benötigt die ursprüngliche Scanquelle. Wähle den Datenträger erneut aus und starte den Scan.";
@@ -45,7 +45,7 @@ public sealed class PreviewViewModel : PageViewModel
 
     private async Task LoadAsync()
     {
-        if (state.SelectedEntry is not { } entry || state.Source is not { } source)
+        if (state.SelectedEntry is not { } entry || state.Source is not { } source || source.Key != state.ResultsSourceKey)
         {
             Status = "Keine Datei oder Scanquelle ausgewählt.";
             return;
