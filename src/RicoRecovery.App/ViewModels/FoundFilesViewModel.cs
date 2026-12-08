@@ -60,12 +60,17 @@ public sealed class FoundFilesViewModel : PageViewModel
         if (state.LastSessionId is not { } id)
         {
             StatusText = "Es gibt noch keine Scan-Ergebnisse.";
+            state.ResultsSourceKey = null;
+            state.SelectedEntry = null;
+            state.SelectedEntries = Array.Empty<FileSystemEntry>();
             Files.Clear();
             NotifyCounts();
             return;
         }
 
         IsLoading = true;
+        state.SelectedEntry = null;
+        state.SelectedEntries = Array.Empty<FileSystemEntry>();
         Files.Clear();
         try
         {
