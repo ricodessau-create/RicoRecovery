@@ -26,6 +26,7 @@ public sealed class FoundFilesViewModel : PageViewModel
         SelectAllCommand = new RelayCommand(() => SetAllSelected(true), () => Files.Count > 0);
         ClearSelectionCommand = new RelayCommand(() => SetAllSelected(false), () => SelectedCount > 0);
         PreviewCommand = new RelayCommand(OpenPreview, () => Files.Any(item => item.IsSelected && item.Entry is not null));
+        RecoveryCommand = new RelayCommand(OpenRecovery, () => SelectedCount > 0);
     }
 
     public ObservableCollection<FoundFileRowViewModel> Files { get; } = [];
@@ -33,6 +34,7 @@ public sealed class FoundFilesViewModel : PageViewModel
     public ICommand SelectAllCommand { get; }
     public ICommand ClearSelectionCommand { get; }
     public ICommand PreviewCommand { get; }
+    public ICommand RecoveryCommand { get; }
     public bool IsLoading { get => isLoading; private set => SetProperty(ref isLoading, value); }
     public string StatusText { get => statusText; private set => SetProperty(ref statusText, value); }
     public string Filter
@@ -108,6 +110,12 @@ public sealed class FoundFilesViewModel : PageViewModel
         }
     }
 
+    private void OpenRecovery()
+    {
+        state.SelectedEntries = Files.Where(item => item.IsSelected && item.Entry is not null).Select(item => item.Entry!).ToList();
+        state.Navigate(PageId.Recovery);
+    }
+
     private void OpenPreview()
     {
         var selected = Files.FirstOrDefault(item => item.IsSelected && item.Entry is not null);
@@ -145,6 +153,7 @@ public sealed class FoundFilesViewModel : PageViewModel
         ((RelayCommand)SelectAllCommand).RaiseCanExecuteChanged();
         ((RelayCommand)ClearSelectionCommand).RaiseCanExecuteChanged();
         ((RelayCommand)PreviewCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)RecoveryCommand).RaiseCanExecuteChanged();
     }
 }
 
