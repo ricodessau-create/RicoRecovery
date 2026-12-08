@@ -20,6 +20,7 @@ public sealed class RecoveryViewModel : PageViewModel
     private bool acknowledgeWarnings;
     private bool isRunning;
     private double progress;
+    private CancellationTokenSource? cancellation;
 
     public RecoveryViewModel(AppServices services, AppState state)
         : base("Wiederherstellung", "Gerettete Dateien werden ausschließlich in den gewählten Zielordner geschrieben.")
@@ -29,11 +30,13 @@ public sealed class RecoveryViewModel : PageViewModel
         BrowseCommand = new RelayCommand(ChooseDestination);
         StartCommand = new RelayCommand(() => _ = StartAsync(), CanStart);
         BackCommand = new RelayCommand(() => state.Navigate(PageId.FoundFiles));
+        CancelCommand = new RelayCommand(() => cancellation?.Cancel(), () => IsRunning);
     }
 
     public ICommand BrowseCommand { get; }
     public ICommand StartCommand { get; }
     public ICommand BackCommand { get; }
+    public ICommand CancelCommand { get; }
     public string Destination { get => destination; private set => SetProperty(ref destination, value); }
     public string Status { get => status; private set => SetProperty(ref status, value); }
     public string SafetyText { get => safetyText; private set => SetProperty(ref safetyText, value); }
@@ -65,6 +68,7 @@ public sealed class RecoveryViewModel : PageViewModel
             Destination = dialog.FolderName;
             AcknowledgeWarnings = false;
             EvaluateSafety();
+            ((RelayCommand)StartCommand).RaiseCanExecuteChanged();
         }
     }
 
@@ -123,12 +127,14 @@ public sealed class RecoveryViewModel : PageViewModel
         }
 
         IsRunning = true;
+        cancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
         Progress = 0;
         ResultText = string.Empty;
         Status = "Wiederherstellung läuft …";
         try
         {
-            using var block = await source.OpenAsync(CancellationToken.None);
+            using var block = await source.OpenAsync(token);
             var acknowledged = report.Findings.Where(finding => finding.RequiresAcknowledgement)
                 .Select(finding => finding.Code).ToHashSet(StringComparer.Ordinal);
             var options = new RecoveryOptions(
@@ -145,8 +151,8 @@ public sealed class RecoveryViewModel : PageViewModel
                 .ToList();
             var progress = new Progress<ScanProgress>(value => Progress = Math.Clamp(value.Fraction * 100, 0, 100));
             var writer = new RecoveryWriter(services.Safety);
-            var recovery = await writer.RecoverAsync(block, items, options, progress);
-            await services.Runner.RecordRecoveryAsync(sessionId, recovery);
+            var recovery = await writer.RecoverAsync(block, items, options, progress, token);
+            await services.Runner.RecordRecoveryAsync(sessionId, recovery, token);
             ResultText = $"{recovery.Recovered:N0} wiederhergestellt · {recovery.Failed:N0} fehlgeschlagen · {recovery.Skipped:N0} übersprungen · {recovery.BytesWritten:N0} Bytes geschrieben.";
             Status = recovery.Failed == 0 ? "Wiederherstellung abgeschlossen." : "Wiederherstellung mit Fehlern abgeschlossen.";
             Progress = 100;
@@ -157,6 +163,8 @@ public sealed class RecoveryViewModel : PageViewModel
         }
         finally
         {
+            cancellation?.Dispose();
+            cancellation = null;
             IsRunning = false;
         }
     }
