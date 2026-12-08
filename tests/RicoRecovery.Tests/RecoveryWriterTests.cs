@@ -209,6 +209,35 @@ public sealed class RecoveryWriterTests : IDisposable
     }
 
     [Fact]
+    public async Task ValidCarvedSignatureFindIsRecoveredAsRawBytes()
+    {
+        var data = ScanHelper.Pattern(1500);
+        var source = new MemoryBlockSource(data);
+        var carved = new StoredCarvedFile(0, data.Length, "PNG", "png", IntegrityStatus.Valid, null);
+
+        var report = await Writer().RecoverCarvedAsync(source, [carved], Options());
+
+        var result = Assert.Single(report.Files);
+        Assert.Equal(RecoveryOutcome.Recovered, result.Outcome);
+        Assert.Equal(data, await File.ReadAllBytesAsync(result.DestinationPath!));
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(data)), result.Sha256);
+    }
+
+    [Fact]
+    public async Task CarvedRecoveryOnTheSourceDiskIsRefused()
+    {
+        var data = ScanHelper.Pattern(1500);
+        var source = new MemoryBlockSource(data);
+        var carved = new StoredCarvedFile(0, data.Length, "PNG", "png", IntegrityStatus.Valid, null);
+        var writer = Writer(new FakeDiskTopology { Resolver = _ => [2] });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            writer.RecoverCarvedAsync(source, [carved], Options(sourceDisks: [2])));
+
+        Assert.False(Directory.Exists(Destination));
+    }
+
+    [Fact]
     public async Task SourceDataIsNotModified()
     {
         var (image, items, _) = await FatWithOneFile();
