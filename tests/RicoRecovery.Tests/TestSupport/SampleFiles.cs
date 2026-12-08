@@ -140,14 +140,14 @@ internal static class SampleFiles
         ImageWriter.U64(zip64, 4, 44);
         ImageWriter.U16(zip64, 12, 45);
         ImageWriter.U16(zip64, 14, 45);
-        ImageWriter.U64(zip64, 24, 1);
-        ImageWriter.U64(zip64, 32, 1);
-        ImageWriter.U64(zip64, 40, (ulong)central.Length);
-        ImageWriter.U64(zip64, 48, (ulong)local.Length);
+        ImageWriter.U64(zip64, 24, 1L);
+        ImageWriter.U64(zip64, 32, 1L);
+        ImageWriter.U64(zip64, 40, central.Length);
+        ImageWriter.U64(zip64, 48, local.Length);
 
         var locator = new byte[20];
         ImageWriter.U32(locator, 0, 0x07064B50);
-        ImageWriter.U64(locator, 8, zip64Offset);
+        ImageWriter.U64(locator, 8, (long)zip64Offset);
         ImageWriter.U32(locator, 16, 1);
 
         var eocd = new byte[22];
