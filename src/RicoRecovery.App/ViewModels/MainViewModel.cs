@@ -44,12 +44,10 @@ public sealed class MainViewModel : ObservableObject
             progressItem,
             foundFilesItem,
             previewItem,
-            recoveryItem,
-            new NavigationItemViewModel(PageId.Images, "Datenträgerabbilder", "\uE8C8", false, NotAvailable),
-            new NavigationItemViewModel(PageId.Logs, "Scanprotokolle", "\uE8FD", false, NotAvailable)
+            recoveryItem
         ];
 
-        SettingsItems = [new NavigationItemViewModel(PageId.Settings, "Einstellungen", "\uE713", false, NotAvailable)];
+        SettingsItems = [];
 
         foreach (var item in NavigationItems.Concat(SettingsItems))
         {
