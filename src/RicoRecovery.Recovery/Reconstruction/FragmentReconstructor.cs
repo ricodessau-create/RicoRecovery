@@ -77,32 +77,28 @@ public sealed class FragmentReconstructor
             var logicalWindow = await SourceReader.ReadAvailableAsync(logicalFile, 0, matcher.WindowBytes, cancellationToken).ConfigureAwait(false);
             var logicalSignature = matcher.Match(logicalWindow);
 
-            if (logicalSignature is null || !IsSupported(logicalSignature))
+            if (logicalSignature is not null && IsSupported(logicalSignature))
             {
-                return null;
+                var clusterSize = effective.ClusterSize > 0 ? effective.ClusterSize : Math.Max(512, source.SectorSize);
+                var validated = await ExtentResolver.ResolveAsync(
+                    logicalFile,
+                    0,
+                    logicalSignature,
+                    new CarveContext(matcher, clusterSize),
+                    cancellationToken).ConfigureAwait(false);
+
+                if (validated is not null && validated.Integrity == IntegrityStatus.Valid && validated.Length == entry.Size)
+                {
+                    return new ReconstructedFile(
+                        metadataRuns,
+                        entry.Size,
+                        logicalSignature,
+                        validated.Extension ?? logicalSignature.Extension,
+                        IntegrityStatus.Valid,
+                        ReconstructionMethod.FileSystemRunsValidated,
+                        $"Die vollständige Datei wurde anhand von {metadataRuns.Count} Dateisystem-Datenbereichen zusammengesetzt und strukturell validiert.");
+                }
             }
-
-            var clusterSize = effective.ClusterSize > 0 ? effective.ClusterSize : Math.Max(512, source.SectorSize);
-            var validated = await ExtentResolver.ResolveAsync(
-                logicalFile,
-                0,
-                logicalSignature,
-                new CarveContext(matcher, clusterSize),
-                cancellationToken).ConfigureAwait(false);
-
-            if (validated is null || validated.Integrity != IntegrityStatus.Valid || validated.Length != entry.Size)
-            {
-                return null;
-            }
-
-            return new ReconstructedFile(
-                metadataRuns,
-                entry.Size,
-                logicalSignature,
-                validated.Extension ?? logicalSignature.Extension,
-                IntegrityStatus.Valid,
-                ReconstructionMethod.FileSystemRunsValidated,
-                $"Die vollständige Datei wurde anhand von {metadataRuns.Count} Dateisystem-Datenbereichen zusammengesetzt und strukturell validiert.");
         }
 
         // If deletion destroyed part of the allocation map (for example a freed FAT chain),
