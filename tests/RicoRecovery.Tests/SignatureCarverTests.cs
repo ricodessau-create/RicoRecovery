@@ -46,6 +46,9 @@ public sealed class SignatureCarverTests
     public Task ZipIsCarvedFromCentralDirectory() => AssertCarvedAsync(SampleFiles.Zip(), "zip", IntegrityStatus.Valid);
 
     [Fact]
+    public Task Zip64IsCarvedFromZip64EndRecords() => AssertCarvedAsync(SampleFiles.Zip64(), "zip", IntegrityStatus.Valid);
+
+    [Fact]
     public Task DocxIsRecognizedInsideZip() => AssertCarvedAsync(SampleFiles.Docx(), "docx", IntegrityStatus.Valid);
 
     [Fact]
