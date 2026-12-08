@@ -1,8 +1,10 @@
 namespace RicoRecovery.Core.Models;
 
-public sealed record RecoveryReport(
-    IReadOnlyList<RecoveryFileResult> Files,
+public sealed record RecoveryFileResult(
+    string SourcePath,
+    string? DestinationPath,
+    RecoveryOutcome Outcome,
     long BytesWritten,
-    int Recovered,
-    int Failed,
-    int Skipped);
+    long UnreadableBytes,
+    string? Sha256,
+    string? Message);
