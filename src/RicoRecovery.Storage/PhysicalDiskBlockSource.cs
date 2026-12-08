@@ -24,9 +24,12 @@ public sealed class PhysicalDiskBlockSource : IBlockSource
         DisplayName = string.IsNullOrWhiteSpace(disk.Model)
             ? $"Datenträger {disk.Index}"
             : $"Datenträger {disk.Index} ({disk.Model})";
+        SourceIdentity = $"physical:{disk.Index}:{disk.Vendor.Trim()}:{disk.Model.Trim()}:{disk.SerialNumber.Trim()}:{disk.SizeBytes}:{disk.SectorSize}";
     }
 
     public string DisplayName { get; }
+
+    public string SourceIdentity { get; }
 
     public long Length { get; }
 
