@@ -218,9 +218,16 @@ internal static class ArchiveExtents
         }
 
         var recordOffset = (long)recordOffsetValue;
-        var absoluteRecordOffset = fileStart + recordOffset;
 
-        if (absoluteRecordOffset < fileStart || absoluteRecordOffset + 56 > eocdOffset - 20)
+        if (recordOffset > long.MaxValue - fileStart)
+        {
+            return null;
+        }
+
+        var absoluteRecordOffset = fileStart + recordOffset;
+        var locatorOffset = eocdOffset - 20;
+
+        if (absoluteRecordOffset > locatorOffset - 56)
         {
             return null;
         }
@@ -232,6 +239,15 @@ internal static class ArchiveExtents
             || BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(4)) < 44
             || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(16)) != 0
             || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(20)) != 0)
+        {
+            return null;
+        }
+
+        var recordPayloadSize = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(4));
+
+        if (recordPayloadSize > long.MaxValue - 12
+            || absoluteRecordOffset > long.MaxValue - 12 - (long)recordPayloadSize
+            || absoluteRecordOffset + 12 + (long)recordPayloadSize > locatorOffset)
         {
             return null;
         }
