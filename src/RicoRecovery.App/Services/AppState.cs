@@ -6,12 +6,19 @@ namespace RicoRecovery.App.Services;
 public sealed class AppState : ObservableObject
 {
     private ScanSource? source;
+    private FileSystemEntry? selectedEntry;
     private Guid? lastSessionId;
     private bool isScanRunning;
     private string statusText = "Bereit";
     private string progressBadge = string.Empty;
 
     public event Action<PageId>? NavigationRequested;
+
+    public FileSystemEntry? SelectedEntry
+    {
+        get => selectedEntry;
+        set => SetProperty(ref selectedEntry, value);
+    }
 
     public ScanSource? Source
     {
