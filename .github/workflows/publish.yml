@@ -22,6 +22,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item README.md publish/README.md
+          Copy-Item RECOVERY_SUPPORT.md publish/RECOVERY_SUPPORT.md
           Copy-Item docs/BENUTZERHANDBUCH_DE.md publish/BENUTZERHANDBUCH_DE.md
           Copy-Item docs/ERSTE_SCHRITTE_DE.md publish/ERSTE_SCHRITTE_DE.md
           Copy-Item docs/DATEIFORMATE_UND_GRENZEN_DE.md publish/DATEIFORMATE_UND_GRENZEN_DE.md
