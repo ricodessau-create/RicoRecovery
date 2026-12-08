@@ -8,6 +8,7 @@ public sealed class AppState : ObservableObject
     private ScanSource? source;
     private FileSystemEntry? selectedEntry;
     private IReadOnlyList<FileSystemEntry> selectedEntries = Array.Empty<FileSystemEntry>();
+    private IReadOnlyList<StoredCarvedFile> selectedCarvedFiles = Array.Empty<StoredCarvedFile>();
     private string? resultsSourceKey;
     private Guid? lastSessionId;
     private bool isScanRunning;
@@ -20,6 +21,12 @@ public sealed class AppState : ObservableObject
     {
         get => resultsSourceKey;
         set => SetProperty(ref resultsSourceKey, value);
+    }
+
+    public IReadOnlyList<StoredCarvedFile> SelectedCarvedFiles
+    {
+        get => selectedCarvedFiles;
+        set => SetProperty(ref selectedCarvedFiles, value);
     }
 
     public IReadOnlyList<FileSystemEntry> SelectedEntries
