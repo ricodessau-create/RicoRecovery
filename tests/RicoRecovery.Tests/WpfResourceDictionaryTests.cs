@@ -27,7 +27,7 @@ public sealed class WpfResourceDictionaryTests
                     "CardListBox", "CardListItem", "NavListBox", "NavItem"
                 })
                 {
-                    Assert.True(merged.Contains(key), $"Missing WPF resource '{key}'.");
+                    Assert.NotNull(merged[key]);
                 }
             }
             catch (Exception exception)
