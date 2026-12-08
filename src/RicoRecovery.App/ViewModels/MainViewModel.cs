@@ -162,7 +162,7 @@ public sealed class MainViewModel : ObservableObject
         progressItem.IsEnabled = state.LastSessionId is not null || state.IsScanRunning;
         progressItem.Badge = state.ProgressBadge;
         foundFilesItem.IsEnabled = state.LastSessionId is not null;
-        previewItem.IsEnabled = state.SelectedEntry is not null && state.Source is not null;
-        recoveryItem.IsEnabled = state.SelectedEntries.Count > 0 && state.Source is not null;
+        previewItem.IsEnabled = state.SelectedEntry is not null && state.Source?.Key == state.ResultsSourceKey;
+        recoveryItem.IsEnabled = state.SelectedEntries.Count > 0 && state.Source?.Key == state.ResultsSourceKey;
     }
 }
