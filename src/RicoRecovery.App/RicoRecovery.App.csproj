@@ -3,13 +3,13 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <AssemblyName>DataRescue</AssemblyName>
-    <Product>DataRescue by RicoDessau</Product>
+    <AssemblyName>DataRecovery</AssemblyName>
+    <Product>DataRecovery by RicoDessau</Product>
     <Company>RicoDessau</Company>
     <Version>1.0.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <ApplicationIcon>Assets\DataRecovery.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\DataRescue.ico</ApplicationIcon>
     <RootNamespace>RicoRecovery.App</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
