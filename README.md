@@ -36,7 +36,7 @@ Die Anwendung ist darauf ausgelegt, Quelldatenträger schreibgeschützt zu öffn
 
 ## Download und Start
 
-Die Windows-x64-Version wird über GitHub Actions als ZIP-Artefakt bereitgestellt. ZIP-Datei vollständig in einen eigenen Ordner entpacken und anschließend `DataRecovery.exe` starten. Für den direkten Zugriff auf physische Datenträger können Administratorrechte erforderlich sein.
+Nach Veröffentlichung eines Versions-Tags findest du das Windows-x64-Paket inklusive SHA-256-Prüfsumme unter [GitHub Releases](https://github.com/ricodessau-create/RicoRecovery/releases). Entpacke die ZIP-Datei vollständig in einen eigenen Ordner und starte anschließend `DataRecovery.exe`. Für den direkten Zugriff auf physische Datenträger können Administratorrechte erforderlich sein. Der zugehörige Actions-Build bleibt zusätzlich 90 Tage als Artefakt verfügbar.
 
 ## Entwicklung
 
