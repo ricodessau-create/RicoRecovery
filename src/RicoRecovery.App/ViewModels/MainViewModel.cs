@@ -163,6 +163,6 @@ public sealed class MainViewModel : ObservableObject
         progressItem.Badge = state.ProgressBadge;
         foundFilesItem.IsEnabled = state.LastSessionId is not null;
         previewItem.IsEnabled = state.SelectedEntry is not null && state.Source?.Key == state.ResultsSourceKey;
-        recoveryItem.IsEnabled = state.SelectedEntries.Count > 0 && state.Source?.Key == state.ResultsSourceKey;
+        recoveryItem.IsEnabled = state.SelectedEntries.Count + state.SelectedCarvedFiles.Count > 0 && state.Source?.Key == state.ResultsSourceKey;
     }
 }
