@@ -206,6 +206,27 @@ public sealed class DeepScannerTests
     }
 
     [Fact]
+    public void CatalogIncludesAdditionalCommonRecoveryFormats()
+    {
+        var names = SignatureCatalog.All.Select(signature => signature.Name).ToHashSet(StringComparer.Ordinal);
+
+        Assert.Contains("Adobe Photoshop", names);
+        Assert.Contains("Windows Icon", names);
+        Assert.Contains("GZIP", names);
+        Assert.Contains("BZIP2", names);
+        Assert.Contains("XZ", names);
+        Assert.Contains("Zstandard", names);
+        Assert.Contains("Microsoft Cabinet", names);
+        Assert.Contains("Windows Imaging (WIM)", names);
+        Assert.Contains("ISO 9660", names);
+        Assert.Contains("DICOM", names);
+        Assert.Contains("Outlook PST / OST", names);
+        Assert.Contains("Virtual Hard Disk (VHDX)", names);
+        Assert.Contains("ELF Executable", names);
+        Assert.Contains("Apple Property List (Binary)", names);
+    }
+
+    [Fact]
     public void CatalogEntriesAreWellFormed()
     {
         var catalog = SignatureCatalog.All;
