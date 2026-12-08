@@ -63,6 +63,7 @@ public sealed class FoundFilesViewModel : PageViewModel
             state.ResultsSourceKey = null;
             state.SelectedEntry = null;
             state.SelectedEntries = Array.Empty<FileSystemEntry>();
+            state.SelectedCarvedFiles = Array.Empty<StoredCarvedFile>();
             Files.Clear();
             NotifyCounts();
             return;
@@ -71,6 +72,7 @@ public sealed class FoundFilesViewModel : PageViewModel
         IsLoading = true;
         state.SelectedEntry = null;
         state.SelectedEntries = Array.Empty<FileSystemEntry>();
+        state.SelectedCarvedFiles = Array.Empty<StoredCarvedFile>();
         Files.Clear();
         try
         {
@@ -131,6 +133,7 @@ public sealed class FoundFilesViewModel : PageViewModel
             return;
         }
         state.SelectedEntries = Files.Where(item => item.IsSelected && item.Entry is not null).Select(item => item.Entry!).ToList();
+        state.SelectedCarvedFiles = Files.Where(item => item.IsSelected && item.Carved is not null).Select(item => item.Carved!).ToList();
         state.Navigate(PageId.Recovery);
     }
 
@@ -149,7 +152,7 @@ public sealed class FoundFilesViewModel : PageViewModel
 
     private void SetAllSelected(bool value)
     {
-        foreach (var file in Files.Where(item => item.IsVisible && item.Entry is not null))
+        foreach (var file in Files.Where(item => item.IsVisible && item.IsSelectable))
             file.IsSelected = value;
         NotifyCounts();
     }
@@ -200,24 +203,26 @@ public sealed class FoundFileRowViewModel : ObservableObject
         IsSelectable = !entry.IsDirectory && assessment.Status != RecoverabilityStatus.NotReconstructable;
     }
 
-    private FoundFileRowViewModel(string name, string path, long size, string fileSystem, string condition)
+    private FoundFileRowViewModel(StoredCarvedFile carved)
     {
-        Name = name;
-        Path = path;
-        SizeText = SizeFormatter.Format(size);
-        TypeText = System.IO.Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
+        Carved = carved;
+        Assessment = RecoverabilityEvaluator.Evaluate(carved.ToCarvedFile(RicoRecovery.Recovery.Carving.SignatureCatalog.All) ??
+            new CarvedFile(carved.Offset, carved.Length, RicoRecovery.Recovery.Carving.SignatureCatalog.All.First(signature => signature.Name == carved.SignatureName), carved.Extension, carved.Integrity, carved.Note));
+        Name = $"{carved.SignatureName}_{carved.Offset:X}.{carved.Extension.TrimStart('.')}";
+        Path = $"Tiefenscan · Offset 0x{carved.Offset:X}";
+        SizeText = SizeFormatter.Format(carved.Length);
+        TypeText = System.IO.Path.GetExtension(Name).TrimStart('.').ToUpperInvariant();
         StateText = "Signaturfund";
-        FileSystem = fileSystem;
-        Condition = condition;
-        ConditionDetail = "Signaturbasierter Fund. Für diesen Eintrag ist die reguläre Dateisystem-Wiederherstellung nicht verfügbar.";
-        IsSelectable = false;
+        FileSystem = "Tiefenscan";
+        Condition = Assessment.Title;
+        ConditionDetail = string.Join(" ", Assessment.Reasons);
+        IsSelectable = carved.Integrity is IntegrityStatus.Valid or IntegrityStatus.Plausible;
     }
 
-    public static FoundFileRowViewModel FromCarved(StoredCarvedFile carved) =>
-        new($"{carved.SignatureName}_{carved.Offset:X}.{carved.Extension.TrimStart('.')}",
-            $"Tiefenscan · Offset 0x{carved.Offset:X}", carved.Length, "Signaturfund", carved.Integrity.ToString());
+    public static FoundFileRowViewModel FromCarved(StoredCarvedFile carved) => new(carved);
 
     public FileSystemEntry? Entry { get; }
+    public StoredCarvedFile? Carved { get; }
     public RecoverabilityAssessment? Assessment { get; }
     public string Name { get; }
     public string Path { get; }
