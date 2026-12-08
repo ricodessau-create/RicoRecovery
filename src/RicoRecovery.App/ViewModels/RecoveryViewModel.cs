@@ -100,7 +100,7 @@ public sealed class RecoveryViewModel : PageViewModel
 
     private bool CanStart()
     {
-        if (IsRunning || state.SelectedEntries.Count == 0 || string.IsNullOrWhiteSpace(Destination) || state.Source is null)
+        if (IsRunning || state.SelectedEntries.Count == 0 || string.IsNullOrWhiteSpace(Destination) || state.Source?.Key != state.ResultsSourceKey)
             return false;
         var report = EvaluateSafety();
         return report is not null && !report.IsBlocked
@@ -120,7 +120,7 @@ public sealed class RecoveryViewModel : PageViewModel
             Status = "Bitte bestätige die angezeigten Sicherheitswarnungen.";
             return;
         }
-        if (state.Source is not { } source || state.LastSessionId is not { } sessionId)
+        if (state.Source is not { } source || source.Key != state.ResultsSourceKey || state.LastSessionId is not { } sessionId)
         {
             Status = "Die ursprüngliche Scanquelle oder Sitzung ist nicht verfügbar. Bitte wähle den Datenträger erneut und scanne erneut.";
             return;
