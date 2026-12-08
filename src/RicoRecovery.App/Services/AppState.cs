@@ -7,12 +7,19 @@ public sealed class AppState : ObservableObject
 {
     private ScanSource? source;
     private FileSystemEntry? selectedEntry;
+    private IReadOnlyList<FileSystemEntry> selectedEntries = Array.Empty<FileSystemEntry>();
     private Guid? lastSessionId;
     private bool isScanRunning;
     private string statusText = "Bereit";
     private string progressBadge = string.Empty;
 
     public event Action<PageId>? NavigationRequested;
+
+    public IReadOnlyList<FileSystemEntry> SelectedEntries
+    {
+        get => selectedEntries;
+        set => SetProperty(ref selectedEntries, value);
+    }
 
     public FileSystemEntry? SelectedEntry
     {
