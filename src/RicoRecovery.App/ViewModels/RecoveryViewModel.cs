@@ -48,7 +48,7 @@ public sealed class RecoveryViewModel : PageViewModel
     }
     public bool IsRunning { get => isRunning; private set { if (SetProperty(ref isRunning, value)) ((RelayCommand)StartCommand).RaiseCanExecuteChanged(); } }
     public double Progress { get => progress; private set => SetProperty(ref progress, value); }
-    public int SelectedCount => state.SelectedEntries.Count;
+    public int SelectedCount => state.SelectedEntries.Count + state.SelectedCarvedFiles.Count;
 
     public override void OnNavigatedTo()
     {
@@ -100,7 +100,7 @@ public sealed class RecoveryViewModel : PageViewModel
 
     private bool CanStart()
     {
-        if (IsRunning || state.SelectedEntries.Count == 0 || string.IsNullOrWhiteSpace(Destination) || state.Source?.Key != state.ResultsSourceKey)
+        if (IsRunning || SelectedCount == 0 || string.IsNullOrWhiteSpace(Destination) || state.Source?.Key != state.ResultsSourceKey)
             return false;
         var report = EvaluateSafety();
         return report is not null && !report.IsBlocked
@@ -151,7 +151,18 @@ public sealed class RecoveryViewModel : PageViewModel
                 .ToList();
             var progress = new Progress<ScanProgress>(value => Progress = Math.Clamp(value.Fraction * 100, 0, 100));
             var writer = new RecoveryWriter(services.Safety);
-            var recovery = await writer.RecoverAsync(block, items, options, progress, token);
+            var fileReport = items.Count == 0
+                ? new RecoveryReport(Array.Empty<RecoveryFileResult>(), 0, 0, 0, 0)
+                : await writer.RecoverAsync(block, items, options, progress, token);
+            var carvedReport = state.SelectedCarvedFiles.Count == 0
+                ? new RecoveryReport(Array.Empty<RecoveryFileResult>(), 0, 0, 0, 0)
+                : await writer.RecoverCarvedAsync(block, state.SelectedCarvedFiles, options, token);
+            var recovery = new RecoveryReport(
+                fileReport.Files.Concat(carvedReport.Files).ToList(),
+                fileReport.BytesWritten + carvedReport.BytesWritten,
+                fileReport.Recovered + carvedReport.Recovered,
+                fileReport.Failed + carvedReport.Failed,
+                fileReport.Skipped + carvedReport.Skipped);
             await services.Runner.RecordRecoveryAsync(sessionId, recovery, token);
             ResultText = $"{recovery.Recovered:N0} wiederhergestellt · {recovery.Failed:N0} fehlgeschlagen · {recovery.Skipped:N0} übersprungen · {recovery.BytesWritten:N0} Bytes geschrieben.";
             Status = recovery.Failed == 0 ? "Wiederherstellung abgeschlossen." : "Wiederherstellung mit Fehlern abgeschlossen.";
