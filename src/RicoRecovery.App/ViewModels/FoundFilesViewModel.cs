@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using RicoRecovery.App.Mvvm;
 using RicoRecovery.App.Services;
+using RicoRecovery.Core.Evaluation;
 using RicoRecovery.Core.Formatting;
 using RicoRecovery.Core.Models;
 
@@ -13,18 +14,23 @@ public sealed class FoundFilesViewModel : PageViewModel
     private readonly AppState state;
     private string filter = string.Empty;
     private bool isLoading;
+    private bool selectAll;
     private string statusText = "Noch keine Scan-Sitzung ausgewählt.";
 
     public FoundFilesViewModel(AppServices services, AppState state)
-        : base("Gefundene Dateien", "Ergebnisse der letzten Scan-Sitzung.")
+        : base("Gefundene Dateien", "Alle erkannten Dateien im Überblick – mit Einschätzung der Wiederherstellungschance.")
     {
         this.services = services;
         this.state = state;
         RefreshCommand = new RelayCommand(() => _ = LoadAsync());
+        SelectAllCommand = new RelayCommand(() => SetAllSelected(true), () => Files.Count > 0);
+        ClearSelectionCommand = new RelayCommand(() => SetAllSelected(false), () => SelectedCount > 0);
     }
 
     public ObservableCollection<FoundFileRowViewModel> Files { get; } = [];
     public ICommand RefreshCommand { get; }
+    public ICommand SelectAllCommand { get; }
+    public ICommand ClearSelectionCommand { get; }
     public bool IsLoading { get => isLoading; private set => SetProperty(ref isLoading, value); }
     public string StatusText { get => statusText; private set => SetProperty(ref statusText, value); }
     public string Filter
@@ -32,8 +38,15 @@ public sealed class FoundFilesViewModel : PageViewModel
         get => filter;
         set { if (SetProperty(ref filter, value)) ApplyFilter(); }
     }
+    public bool SelectAll
+    {
+        get => selectAll;
+        set { if (SetProperty(ref selectAll, value)) SetAllSelected(value); }
+    }
     public int TotalCount => Files.Count;
     public int VisibleCount => Files.Count(item => item.IsVisible);
+    public int SelectedCount => Files.Count(item => item.IsSelected);
+    public string SelectedText => $"{SelectedCount:N0} ausgewählt";
 
     public override void OnNavigatedTo() => _ = LoadAsync();
 
@@ -43,6 +56,7 @@ public sealed class FoundFilesViewModel : PageViewModel
         {
             StatusText = "Es gibt noch keine Scan-Ergebnisse.";
             Files.Clear();
+            NotifyCounts();
             return;
         }
 
@@ -60,24 +74,27 @@ public sealed class FoundFilesViewModel : PageViewModel
             var count = 0;
             await foreach (var item in services.Sessions.ReadItemsAsync(id))
             {
-                Files.Add(new FoundFileRowViewModel(item.Entry.Name, item.Entry.Path,
-                    item.Entry.Size, item.Entry.IsDirectory, item.Entry.IsDeleted,
-                    item.Entry.FileSystem.ToString(), item.Entry.Availability.ToString()));
+                var assessment = RecoverabilityEvaluator.Evaluate(item.Entry);
+                var row = new FoundFileRowViewModel(item.Entry, assessment);
+                row.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(FoundFileRowViewModel.IsSelected))
+                        NotifyCounts();
+                };
+                Files.Add(row);
                 count++;
             }
 
             await foreach (var carved in services.Sessions.ReadCarvedAsync(id))
             {
-                Files.Add(new FoundFileRowViewModel(
-                    $"{carved.SignatureName}_{carved.Offset:X}.{carved.Extension.TrimStart('.')}",
-                    $"[Tiefenscan] Offset 0x{carved.Offset:X}", carved.Length, false, true,
-                    "Signaturfund", carved.Integrity.ToString()));
+                var row = FoundFileRowViewModel.FromCarved(carved);
+                Files.Add(row);
                 count++;
             }
 
-            StatusText = $"{session.SourceName} · {session.Created:dd.MM.yyyy HH:mm} · {count:N0} gespeicherte Funde. Die Anzeige allein bestätigt noch keine Wiederherstellbarkeit.";
+            StatusText = $"{session.SourceName}  ·  {session.Created:dd.MM.yyyy HH:mm}  ·  {count:N0} Funde. Die Einschätzung ist eine technische Prognose, keine Erfolgsgarantie.";
             ApplyFilter();
-            OnPropertyChanged(nameof(TotalCount));
+            NotifyCounts();
         }
         catch (IOException exception)
         {
@@ -89,6 +106,13 @@ public sealed class FoundFilesViewModel : PageViewModel
         }
     }
 
+    private void SetAllSelected(bool value)
+    {
+        foreach (var file in Files.Where(item => item.IsVisible && item.Entry is not null))
+            file.IsSelected = value;
+        NotifyCounts();
+    }
+
     private void ApplyFilter()
     {
         foreach (var file in Files)
@@ -96,22 +120,62 @@ public sealed class FoundFilesViewModel : PageViewModel
             file.IsVisible = string.IsNullOrWhiteSpace(filter)
                 || file.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
                 || file.Path.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || file.FileSystem.Contains(filter, StringComparison.OrdinalIgnoreCase);
+                || file.FileSystem.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                || file.TypeText.Contains(filter, StringComparison.OrdinalIgnoreCase);
         }
+        NotifyCounts();
+    }
+
+    private void NotifyCounts()
+    {
+        OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(VisibleCount));
+        OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(SelectedText));
+        ((RelayCommand)SelectAllCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)ClearSelectionCommand).RaiseCanExecuteChanged();
     }
 }
 
 public sealed class FoundFileRowViewModel : ObservableObject
 {
     private bool isVisible = true;
-    public FoundFileRowViewModel(string name, string path, long size, bool isDirectory, bool isDeleted, string fileSystem, string condition)
+    private bool isSelected;
+
+    public FoundFileRowViewModel(FileSystemEntry entry, RecoverabilityAssessment assessment)
     {
-        Name = name; Path = path; SizeText = SizeFormatter.Format(size);
-        TypeText = isDirectory ? "Ordner" : System.IO.Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
-        StateText = isDeleted ? "Gelöscht / gefunden" : "Vorhanden";
-        FileSystem = fileSystem; Condition = condition;
+        Entry = entry;
+        Assessment = assessment;
+        Name = entry.Name;
+        Path = entry.Path;
+        SizeText = SizeFormatter.Format(entry.Size);
+        TypeText = entry.IsDirectory ? "Ordner" : System.IO.Path.GetExtension(entry.Name).TrimStart('.').ToUpperInvariant();
+        StateText = entry.IsDeleted ? "Gelöscht" : "Vorhanden";
+        FileSystem = entry.FileSystem.ToString();
+        Condition = assessment.Title;
+        ConditionDetail = string.Join(" ", assessment.Reasons);
+        IsSelectable = !entry.IsDirectory && assessment.Status != RecoverabilityStatus.NotReconstructable;
     }
+
+    private FoundFileRowViewModel(string name, string path, long size, string fileSystem, string condition)
+    {
+        Name = name;
+        Path = path;
+        SizeText = SizeFormatter.Format(size);
+        TypeText = System.IO.Path.GetExtension(name).TrimStart('.').ToUpperInvariant();
+        StateText = "Signaturfund";
+        FileSystem = fileSystem;
+        Condition = condition;
+        ConditionDetail = "Signaturbasierter Fund. Für diesen Eintrag ist die reguläre Dateisystem-Wiederherstellung nicht verfügbar.";
+        IsSelectable = false;
+    }
+
+    public static FoundFileRowViewModel FromCarved(StoredCarvedFile carved) =>
+        new($"{carved.SignatureName}_{carved.Offset:X}.{carved.Extension.TrimStart('.')}",
+            $"Tiefenscan · Offset 0x{carved.Offset:X}", carved.Length, "Signaturfund", carved.Integrity.ToString());
+
+    public FileSystemEntry? Entry { get; }
+    public RecoverabilityAssessment? Assessment { get; }
     public string Name { get; }
     public string Path { get; }
     public string SizeText { get; }
@@ -119,5 +183,12 @@ public sealed class FoundFileRowViewModel : ObservableObject
     public string StateText { get; }
     public string FileSystem { get; }
     public string Condition { get; }
+    public string ConditionDetail { get; }
+    public bool IsSelectable { get; }
     public bool IsVisible { get => isVisible; set => SetProperty(ref isVisible, value); }
+    public bool IsSelected
+    {
+        get => isSelected;
+        set { if (IsSelectable) SetProperty(ref isSelected, value); }
+    }
 }
