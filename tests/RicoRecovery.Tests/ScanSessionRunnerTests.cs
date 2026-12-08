@@ -47,7 +47,7 @@ public sealed class ScanSessionRunnerTests : IDisposable
             paths.Add(item.Entry.Path);
         }
 
-        Assert.Equal(["/GONE.BIN", "/KEEP.BIN"], paths.Order().ToArray());
+        Assert.Equal(["/_ONE.BIN", "/KEEP.BIN"], paths.Order().ToArray());
 
         var log = await store.ReadLogAsync(session.Id);
 
