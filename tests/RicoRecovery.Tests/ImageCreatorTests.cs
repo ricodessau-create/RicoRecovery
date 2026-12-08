@@ -118,6 +118,47 @@ public sealed class ImageCreatorTests : IDisposable
         Assert.Equal(second, await File.ReadAllBytesAsync(path));
     }
 
+
+    [Fact]
+    public async Task ResumeIsRejectedWhenPhysicalSourceIdentityChangesAtSameSize()
+    {
+        var data = ScanHelper.Pattern(64 * 1024);
+        var path = ImagePath("andere-quelle.img");
+        using var cancellation = new CancellationTokenSource();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new ImageCreator().CreateAsync(
+                new CancelAfterSource(new MemoryBlockSource(data, 512, "Datenträger A"), cancellation, 5),
+                path,
+                FastOptions,
+                null,
+                cancellation.Token));
+
+        var result = await new ImageCreator().CreateAsync(
+            new MemoryBlockSource(data, 512, "Datenträger B"),
+            path,
+            FastOptions);
+
+        Assert.False(result.Resumed);
+        Assert.True(result.Completed);
+        var state = await ImageStateStore.LoadAsync(path);
+        Assert.NotNull(state);
+        Assert.Equal("Datenträger B", state.SourceIdentity);
+    }
+
+    [Fact]
+    public async Task RetryRejectsDifferentSourceIdentity()
+    {
+        var data = ScanHelper.Pattern(64 * 1024);
+        var path = ImagePath("retry-andere-quelle.img");
+        var first = new FaultyBlockSource(new MemoryBlockSource(data, 512, "Datenträger A"), (20 * 512L, 22 * 512L));
+
+        await new ImageCreator().CreateAsync(first, path, FastOptions);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new ImageCreator().RetryBadRangesAsync(new MemoryBlockSource(data, 512, "Datenträger B"), path, FastOptions));
+    }
+
     [Fact]
     public async Task RetryRecoversPreviouslyUnreadableSectors()
     {
