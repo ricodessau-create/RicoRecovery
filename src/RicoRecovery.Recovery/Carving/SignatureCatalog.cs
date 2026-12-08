@@ -43,7 +43,32 @@ public static class SignatureCatalog
         Make("RAR 5", "rar", FileCategory.Archive, [0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00], ExtentStrategy.Rar, 20, 16 * GiB),
         Make("7-Zip", "7z", FileCategory.Archive, [0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C], ExtentStrategy.SevenZip, 32, 16 * GiB),
         Make("TAR", "tar", FileCategory.Archive, Ascii("ustar"), ExtentStrategy.Tar, 1024, 16 * GiB, 257),
-        Make("SQLite", "sqlite", FileCategory.Database, Ascii("SQLite format 3\0"), ExtentStrategy.Sqlite, 512, 16 * GiB)
+        Make("SQLite", "sqlite", FileCategory.Database, Ascii("SQLite format 3\0"), ExtentStrategy.Sqlite, 512, 16 * GiB),
+        Make("Adobe Photoshop", "psd", FileCategory.Image, Ascii("8BPS"), ExtentStrategy.Unbounded, 26, 2 * GiB),
+        Make("Windows Icon", "ico", FileCategory.Image, [0x00, 0x00, 0x01, 0x00], ExtentStrategy.Unbounded, 22, 64 * MiB),
+        Make("Windows Cursor", "cur", FileCategory.Image, [0x00, 0x00, 0x02, 0x00], ExtentStrategy.Unbounded, 22, 64 * MiB),
+        Make("JPEG 2000", "jp2", FileCategory.Image, [0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20], ExtentStrategy.Unbounded, 32, 2 * GiB),
+        Make("GZIP", "gz", FileCategory.Archive, [0x1F, 0x8B, 0x08], ExtentStrategy.Unbounded, 18, 16 * GiB),
+        Make("BZIP2", "bz2", FileCategory.Archive, Ascii("BZh"), ExtentStrategy.Unbounded, 14, 16 * GiB),
+        Make("XZ", "xz", FileCategory.Archive, [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00], ExtentStrategy.Unbounded, 32, 16 * GiB),
+        Make("Zstandard", "zst", FileCategory.Archive, [0x28, 0xB5, 0x2F, 0xFD], ExtentStrategy.Unbounded, 9, 16 * GiB),
+        Make("LZ4 Frame", "lz4", FileCategory.Archive, [0x04, 0x22, 0x4D, 0x18], ExtentStrategy.Unbounded, 15, 16 * GiB),
+        Make("Microsoft Cabinet", "cab", FileCategory.Archive, Ascii("MSCF"), ExtentStrategy.Unbounded, 36, 4 * GiB),
+        Make("Windows Imaging (WIM)", "wim", FileCategory.Archive, Ascii("MSWIM\0\0\0"), ExtentStrategy.Unbounded, 208, 16 * GiB),
+        Make("ISO 9660", "iso", FileCategory.Archive, Ascii("CD001"), ExtentStrategy.Unbounded, 17 * 2048L, 64 * GiB, 1 * 2048 + 1),
+        Make("DICOM", "dcm", FileCategory.Other, Ascii("DICM"), ExtentStrategy.Unbounded, 132, 4 * GiB, 128),
+        Make("Windows Registry Hive", "dat", FileCategory.Other, Ascii("regf"), ExtentStrategy.Unbounded, 4096, 2 * GiB),
+        Make("Outlook PST / OST", "pst", FileCategory.Other, Ascii("!BDN"), ExtentStrategy.Unbounded, 512, 64 * GiB),
+        Make("Virtual Hard Disk (VHD)", "vhd", FileCategory.Other, Ascii("conectix"), ExtentStrategy.Unbounded, 512, 64 * GiB),
+        Make("Virtual Hard Disk (VHDX)", "vhdx", FileCategory.Other, Ascii("vhdxfile"), ExtentStrategy.Unbounded, 64 * 1024, 64 * GiB),
+        Make("SQLite Journal", "journal", FileCategory.Database, [0xD9, 0xD5, 0x05, 0xF9, 0x20, 0xA1, 0x63, 0xD7], ExtentStrategy.Unbounded, 28, 4 * GiB),
+        Make("Java Class", "class", FileCategory.Other, [0xCA, 0xFE, 0xBA, 0xBE], ExtentStrategy.Unbounded, 10, 64 * MiB),
+        Make("ELF Executable", "elf", FileCategory.Other, [0x7F, 0x45, 0x4C, 0x46], ExtentStrategy.Unbounded, 52, 4 * GiB),
+        Make("Mach-O 64-bit", "macho", FileCategory.Other, [0xCF, 0xFA, 0xED, 0xFE], ExtentStrategy.Unbounded, 32, 4 * GiB),
+        Make("Mach-O 32-bit", "macho", FileCategory.Other, [0xCE, 0xFA, 0xED, 0xFE], ExtentStrategy.Unbounded, 28, 4 * GiB),
+        Make("Apple Property List (Binary)", "plist", FileCategory.Other, Ascii("bplist00"), ExtentStrategy.Unbounded, 40, 64 * MiB),
+        Make("Windows Event Log", "evtx", FileCategory.Other, Ascii("ElfFile\0"), ExtentStrategy.Unbounded, 4096, 4 * GiB),
+        Make("Windows Thumbnail Cache", "db", FileCategory.Database, Ascii("CMMM"), ExtentStrategy.Unbounded, 32, 2 * GiB)
     ];
 
     private static FileSignature Make(
