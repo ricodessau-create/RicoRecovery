@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     runs-on: windows-latest
@@ -13,8 +16,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-      - run: dotnet publish src/RicoRecovery.App/RicoRecovery.App.csproj -c Release -r win-x64 --self-contained true -o publish
-      - uses: actions/upload-artifact@v4
+      - name: Publish self-contained Windows x64 app
+        run: dotnet publish src/RicoRecovery.App/RicoRecovery.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Upload Windows release
+        uses: actions/upload-artifact@v4
         with:
-          name: RicoRecovery-win-x64
+          name: DataRecovery-win-x64
           path: publish
+          if-no-files-found: error
+          retention-days: 30
