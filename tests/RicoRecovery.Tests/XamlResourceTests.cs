@@ -26,6 +26,12 @@ public sealed class XamlResourceTests
 
         var missing = required.Where(key => !keys.Contains(key)).ToArray();
         Assert.True(missing.Length == 0, "Missing shared XAML resources: " + string.Join(", ", missing));
+
+        var implicitStyles = document.Root!.Elements()
+            .Where(element => element.Name.LocalName == "Style" && element.Attribute("x:Key") is null)
+            .Select(element => (string?)element.Attribute("TargetType"))
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("{http://schemas.microsoft.com/winfx/2006/xaml/presentation}ProgressBar", implicitStyles);
     }
 
     [Fact]
@@ -51,12 +57,17 @@ public sealed class XamlResourceTests
         foreach (var file in Directory.EnumerateFiles(Path.Combine(XamlRoot, "Views"), "*.xaml"))
         {
             var content = File.ReadAllText(file);
+            var viewDocument = XDocument.Parse(content);
+            var localKeys = viewDocument.Descendants()
+                .Select(element => (string?)element.Attribute(x + "Key"))
+                .Where(key => key is not null)
+                .ToHashSet(StringComparer.Ordinal);
             foreach (Match match in Regex.Matches(content, @"\{StaticResource\s+([^}\s]+)"))
             {
                 var key = match.Groups[1].Value;
-                if (!defined.Contains(key)) missing.Add($"{Path.GetFileName(file)}: {key}");
+                if (!defined.Contains(key) && !localKeys.Contains(key))
+                    missing.Add($"{Path.GetFileName(file)}: {key}");
             }
-            XDocument.Parse(content);
         }
 
         Assert.True(missing.Count == 0, "Unresolved StaticResource references: " + string.Join(", ", missing));
