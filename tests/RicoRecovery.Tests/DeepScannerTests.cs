@@ -241,6 +241,15 @@ public sealed class DeepScannerTests
         Assert.Equal(catalog.Count, catalog.Select(signature => signature.Name).Distinct().Count());
     }
 
+
+    [Fact]
+    public void VhdFooterCookieIsNotMisrepresentedAsAFileStartSignature()
+    {
+        var names = SignatureCatalog.All.Select(signature => signature.Name).ToHashSet(StringComparer.Ordinal);
+
+        Assert.DoesNotContain("Virtual Hard Disk (VHD)", names);
+    }
+
     [Fact]
     public void MatcherPrefersTheMostSpecificHeader()
     {

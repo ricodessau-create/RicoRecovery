@@ -16,7 +16,7 @@ DataRecovery ist eine Windows-Desktop-Anwendung zum Analysieren von Datenträger
 - Datei-Prüfung, Duplikaterkennung und Wiederherstellungsberichte
 - Scan-Sitzungen und Protokolle
 
-Der tatsächliche Funktionsumfang hängt vom Datenträger, Dateisystem und Zustand der Daten ab. SSD-TRIM, Überschreiben, Verschlüsselung oder ein physischer Defekt können eine Wiederherstellung unmöglich machen.
+Der tatsächliche Funktionsumfang hängt vom Datenträger, Dateisystem und Zustand der Daten ab. **Signaturerkennung ist nicht gleich vollständige Wiederherstellung:** Einige Katalogeinträge werden derzeit nur heuristisch abgegrenzt und ausdrücklich als nicht verifiziert markiert. Fragmentierte Dateien lassen sich beim reinen Carving nicht allgemein rekonstruieren. SSD-TRIM, Überschreiben, Verschlüsselung oder ein physischer Defekt können eine Wiederherstellung unmöglich machen. Die detaillierte, ehrliche Abdeckungsmatrix steht in [RECOVERY_SUPPORT.md](RECOVERY_SUPPORT.md).
 
 ## Sicherheit
 
