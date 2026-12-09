@@ -10,6 +10,8 @@ namespace RicoRecovery.App;
 
 public partial class App : Application
 {
+    private const int SessionRetentionDays = 90;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -19,7 +21,15 @@ public partial class App : Application
         DispatcherUnhandledException += OnUnhandledException;
 
         var services = new AppServices(AppServices.DefaultDataDirectory());
-        services.Sessions.MarkInterrupted();
+
+        try
+        {
+            services.Sessions.MarkInterrupted();
+            services.Sessions.PurgeOlderThan(DateTimeOffset.UtcNow.AddDays(-SessionRetentionDays));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
 
         var state = new AppState();
         var viewModel = new MainViewModel(services, state);
@@ -47,7 +57,7 @@ public partial class App : Application
     {
         MessageBox.Show(
             "Es ist ein unerwarteter Fehler aufgetreten:\n\n" + e.Exception.Message + "\n\nDeine Quelldaten wurden dabei nicht verändert.",
-            "RicoRecovery",
+            "DataRescue by RicoDessau",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
 
