@@ -1,0 +1,101 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Style x:Key="ChipBase" TargetType="ContentControl">
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="11" Height="22" Padding="10,0">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="StatusChip" TargetType="ContentControl" BasedOn="{StaticResource ChipBase}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding StatusKind}" Value="Success">
+                <Setter Property="Background" Value="{DynamicResource ChipSuccessBackground}" />
+                <Setter Property="Foreground" Value="{DynamicResource StatusVeryGoodBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding StatusKind}" Value="Info">
+                <Setter Property="Background" Value="{DynamicResource ChipInfoBackground}" />
+                <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding StatusKind}" Value="Warning">
+                <Setter Property="Background" Value="{DynamicResource ChipWarningBackground}" />
+                <Setter Property="Foreground" Value="{DynamicResource StatusLimitedBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding StatusKind}" Value="Danger">
+                <Setter Property="Background" Value="{DynamicResource ChipDangerBackground}" />
+                <Setter Property="Foreground" Value="{DynamicResource StatusDamagedBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="BannerInfo" TargetType="ContentControl">
+        <Setter Property="Background" Value="{DynamicResource InfoBannerBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+        <Setter Property="Tag" Value="&#xE946;" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="16,12">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{TemplateBinding Tag}" Foreground="{TemplateBinding BorderBrush}" FontFamily="{DynamicResource IconFont}" FontSize="20" VerticalAlignment="Top" Margin="0,0,14,0" />
+                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="BannerWarning" TargetType="ContentControl" BasedOn="{StaticResource BannerInfo}">
+        <Setter Property="Background" Value="{DynamicResource WarningBannerBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource StatusLimitedBrush}" />
+        <Setter Property="Tag" Value="&#xE7BA;" />
+    </Style>
+
+    <Style x:Key="BannerDanger" TargetType="ContentControl" BasedOn="{StaticResource BannerInfo}">
+        <Setter Property="Background" Value="{DynamicResource DangerBannerBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource StatusDamagedBrush}" />
+        <Setter Property="Tag" Value="&#xEB90;" />
+    </Style>
+
+    <Style x:Key="BannerSuccess" TargetType="ContentControl" BasedOn="{StaticResource BannerInfo}">
+        <Setter Property="Background" Value="{DynamicResource SuccessBannerBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource StatusVeryGoodBrush}" />
+        <Setter Property="Tag" Value="&#xE73E;" />
+    </Style>
+
+    <Style x:Key="SeverityBanner" TargetType="ContentControl" BasedOn="{StaticResource BannerInfo}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                <Setter Property="Background" Value="{DynamicResource WarningBannerBackground}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource StatusLimitedBrush}" />
+                <Setter Property="Tag" Value="&#xE7BA;" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Severity}" Value="Block">
+                <Setter Property="Background" Value="{DynamicResource DangerBannerBackground}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource StatusDamagedBrush}" />
+                <Setter Property="Tag" Value="&#xEB90;" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>
