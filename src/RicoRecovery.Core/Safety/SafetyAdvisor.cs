@@ -26,7 +26,7 @@ public sealed class SafetyAdvisor
             findings.Add(new SafetyFinding(
                 "NOT_ADMIN",
                 SafetySeverity.Warning,
-                "Für den direkten Lesezugriff auf physische Datenträger sind Administratorrechte erforderlich. Starte RicoRecovery als Administrator.",
+                "Für den direkten Lesezugriff auf physische Datenträger sind Administratorrechte erforderlich. Starte DataRescue als Administrator.",
                 false));
         }
 
