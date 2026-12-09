@@ -6,10 +6,13 @@
     <AssemblyName>DataRescue</AssemblyName>
     <Product>DataRescue by RicoDessau</Product>
     <Company>RicoDessau</Company>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>0.9.0</Version>
+    <AssemblyVersion>0.9.0.0</AssemblyVersion>
+    <FileVersion>0.9.0.0</FileVersion>
     <ApplicationIcon>Assets\DataRescue.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NeutralLanguage>de-DE</NeutralLanguage>
+    <Copyright>RicoDessau</Copyright>
     <RootNamespace>RicoRecovery.App</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
