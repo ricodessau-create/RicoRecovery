@@ -9,6 +9,7 @@ using RicoRecovery.Core.Formatting;
 using RicoRecovery.Core.Models;
 using RicoRecovery.Core.Safety;
 using RicoRecovery.Recovery.Imaging;
+using RicoRecovery.Storage;
 using RicoRecovery.Storage.Partitioning;
 
 namespace RicoRecovery.App.ViewModels;
@@ -366,12 +367,28 @@ public sealed class DiskSelectionViewModel : PageViewModel
                 return;
             }
 
+            var encryptedCount = 0;
+
             foreach (var partition in table.Partitions)
             {
                 var name = string.IsNullOrWhiteSpace(partition.Name) ? string.Empty : $" · {partition.Name}";
+                var encryption = await EncryptionProbe.ProbeAsync(block, partition.StartOffset).ConfigureAwait(true);
+
+                if (version != detailVersion)
+                {
+                    return;
+                }
+
+                var lockNote = string.Empty;
+
+                if (encryption == EncryptionKind.BitLocker)
+                {
+                    encryptedCount++;
+                    lockNote = " · BitLocker-verschlüsselt";
+                }
 
                 Partitions.Add(
-                    $"{partition.Index} · {partition.TypeDescription} · {SizeFormatter.Format(partition.Length)} · Beginn {SizeFormatter.Format(partition.StartOffset)}{name}");
+                    $"{partition.Index} · {partition.TypeDescription} · {SizeFormatter.Format(partition.Length)} · Beginn {SizeFormatter.Format(partition.StartOffset)}{name}{lockNote}");
             }
 
             var scheme = table.Scheme switch
@@ -382,6 +399,11 @@ public sealed class DiskSelectionViewModel : PageViewModel
             };
 
             PartitionNote = $"Partitionsschema: {scheme}" + (table.Warnings.Count > 0 ? " · " + string.Join(" ", table.Warnings) : string.Empty);
+
+            if (encryptedCount > 0)
+            {
+                PartitionNote += " · Achtung: BitLocker-verschlüsselte Partitionen sind ohne Entsperren oder Wiederherstellungsschlüssel nicht lesbar. Ein Scan findet darin keine verwertbaren Dateien.";
+            }
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
         {
