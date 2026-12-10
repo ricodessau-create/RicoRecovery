@@ -41,6 +41,8 @@ function Add-RandomFile([string]$root, [string]$relativePath, [int]$size, [strin
     return $path
 }
 
+& fsutil.exe behavior set DisableDeleteNotify 1 | ForEach-Object { Write-Host $_ }
+
 foreach ($fileSystem in @('NTFS', 'FAT32', 'exFAT')) {
     $imagePath = Join-Path $OutputDirectory ("test-" + $fileSystem.ToLowerInvariant() + ".vhd")
 

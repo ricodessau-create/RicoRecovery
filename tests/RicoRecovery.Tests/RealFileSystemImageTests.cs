@@ -69,6 +69,12 @@ public sealed class RealFileSystemImageTests(ITestOutputHelper output) : IDispos
                 var result = Assert.Single(report.Files);
                 output.WriteLine($"[{group.Key}] {expected.Path}: {result.Outcome} – {result.Message}");
 
+                if (expected.Deleted && result.DestinationPath is not null && File.Exists(result.DestinationPath))
+                {
+                    var data = await File.ReadAllBytesAsync(result.DestinationPath);
+                    output.WriteLine($"[{group.Key}] {expected.Path}: {data.Count(value => value == 0)} von {data.Length} Bytes sind Null.");
+                }
+
                 var recovered = result.Outcome is RecoveryOutcome.Recovered or RecoveryOutcome.RecoveredWithErrors;
                 var hashMatches = string.Equals(result.Sha256, expected.Sha256, StringComparison.OrdinalIgnoreCase);
 
