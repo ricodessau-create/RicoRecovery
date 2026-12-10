@@ -2,6 +2,7 @@ using System.IO;
 using RicoRecovery.Core.Abstractions;
 using RicoRecovery.Core.Safety;
 using RicoRecovery.FileSystems;
+using RicoRecovery.Infrastructure;
 using RicoRecovery.Recovery.Sessions;
 using RicoRecovery.Storage;
 
@@ -20,6 +21,8 @@ public sealed class AppServices
         Safety = new SafetyAdvisor(Topology);
         Disks = new DiskEnumerator();
         Runner = new ScanSessionRunner(Sessions, Registry);
+        SettingsStore = new AppSettingsStore(Path.Combine(dataDirectory, "einstellungen.json"));
+        Settings = SettingsStore.Load();
     }
 
     public string DataDirectory { get; }
@@ -35,6 +38,20 @@ public sealed class AppServices
     public IDiskEnumerator Disks { get; }
 
     public ScanSessionRunner Runner { get; }
+
+    public AppSettingsStore SettingsStore { get; }
+
+    public AppSettings Settings { get; private set; }
+
+    public void UpdateSettings(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var normalized = settings.Normalize();
+
+        SettingsStore.Save(normalized);
+        Settings = normalized;
+    }
 
     public static string DefaultDataDirectory() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RicoRecovery");
