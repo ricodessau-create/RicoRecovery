@@ -22,6 +22,16 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Read product version and verify tag
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Ungültige Version in Directory.Build.props: '$version'" }
+          if ($env:GITHUB_REF -like 'refs/tags/v*' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Der Tag $env:GITHUB_REF_NAME passt nicht zur Produktversion v$version in Directory.Build.props."
+          }
+          "PRODUCT_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Restore
         run: dotnet restore RicoRecovery.slnx
 
@@ -44,6 +54,7 @@ jobs:
           Copy-Item docs/DATEIFORMATE_UND_GRENZEN_DE.md publish/DATEIFORMATE_UND_GRENZEN_DE.md
           @(
             "Product=DataRescue by RicoDessau"
+            "Version=$env:PRODUCT_VERSION"
             "Ref=$env:GITHUB_REF"
             "Commit=$env:GITHUB_SHA"
             "BuildUtc=$((Get-Date).ToUniversalTime().ToString('o'))"
@@ -61,8 +72,7 @@ jobs:
         run: |
           choco install innosetup --no-progress -y
           $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-          $version = ([xml](Get-Content src/RicoRecovery.App/RicoRecovery.App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
-          & $compiler "/DAppVersion=$version" installer/DataRescue.iss
+          & $compiler "/DAppVersion=$env:PRODUCT_VERSION" installer/DataRescue.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup ist fehlgeschlagen." }
           $setup = Get-ChildItem installer-out -Filter 'DataRescue-Setup-*.exe' | Select-Object -First 1
           Copy-Item $setup.FullName DataRescue-Setup.exe
