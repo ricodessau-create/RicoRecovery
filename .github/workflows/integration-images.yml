@@ -31,3 +31,22 @@ jobs:
         env:
           DATARESCUE_TEST_IMAGES: ${{ runner.temp }}\images
         run: dotnet test tests/RicoRecovery.Tests/RicoRecovery.Tests.csproj -c Release --no-restore --filter "FullyQualifiedName~RealFileSystemImageTests" --logger "console;verbosity=detailed"
+
+  ext:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Testabbilder mit mke2fs erzeugen
+        run: ./tests/Integration/new-ext-images.sh "$RUNNER_TEMP/images"
+
+      - name: Restore
+        run: dotnet restore tests/RicoRecovery.Tests/RicoRecovery.Tests.csproj
+
+      - name: Integrationstests gegen die ext-Abbilder
+        env:
+          DATARESCUE_TEST_IMAGES: ${{ runner.temp }}/images
+        run: dotnet test tests/RicoRecovery.Tests/RicoRecovery.Tests.csproj -c Release --no-restore --filter "FullyQualifiedName~ExtRealImageTests" --logger "console;verbosity=detailed"
