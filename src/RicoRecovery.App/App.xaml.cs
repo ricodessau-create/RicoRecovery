@@ -10,8 +10,6 @@ namespace RicoRecovery.App;
 
 public partial class App : Application
 {
-    private const int SessionRetentionDays = 90;
-
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -25,7 +23,7 @@ public partial class App : Application
         try
         {
             services.Sessions.MarkInterrupted();
-            services.Sessions.PurgeOlderThan(DateTimeOffset.UtcNow.AddDays(-SessionRetentionDays));
+            services.Sessions.PurgeOlderThan(DateTimeOffset.UtcNow.AddDays(-services.Settings.SessionRetentionDays));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
