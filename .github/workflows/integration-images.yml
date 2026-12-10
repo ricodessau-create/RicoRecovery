@@ -1,0 +1,33 @@
+name: Integration (echte Dateisysteme)
+
+on:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Testabbilder mit diskpart erzeugen
+        shell: pwsh
+        run: ./tests/Integration/New-TestImages.ps1 -OutputDirectory "$env:RUNNER_TEMP\images"
+
+      - name: Restore
+        run: dotnet restore RicoRecovery.slnx
+
+      - name: Integrationstests gegen die Testabbilder
+        env:
+          DATARESCUE_TEST_IMAGES: ${{ runner.temp }}\images
+        run: dotnet test tests/RicoRecovery.Tests/RicoRecovery.Tests.csproj -c Release --no-restore --filter "FullyQualifiedName~RealFileSystemImageTests" --logger "console;verbosity=detailed"
