@@ -53,7 +53,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
 
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.DestinationDirectory));
         Directory.CreateDirectory(root);
-        EnsureNoReparsePoints(root);
+        PathSecurity.EnsureNoReparsePoints(root);
 
         await LogAsync("Info", $"Wiederherstellung gestartet: {selected.Count} Dateien, {totalBytes} Bytes, Ziel {root}.", cancellationToken).ConfigureAwait(false);
 
@@ -117,7 +117,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
         }
 
         Directory.CreateDirectory(root);
-        EnsureNoReparsePoints(root);
+        PathSecurity.EnsureNoReparsePoints(root);
         var results = new List<RecoveryFileResult>();
         var seenHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long written = 0;
@@ -144,13 +144,14 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
             var stem = new string(file.SignatureName.Where(character => char.IsLetterOrDigit(character) || character is '-' or '_').Take(48).ToArray());
             var name = $"{(string.IsNullOrWhiteSpace(stem) ? "Fund" : stem)}_{file.Offset:X}{(extension.Length == 0 ? string.Empty : "." + extension)}";
             var target = MakeUnique(Path.Combine(root, Path.GetFileName(name)));
+            var partial = MakeUnique(target + ".partial");
 
             try
             {
                 using var hash = options.ComputeHash ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
                 long copied = 0;
                 var buffer = new byte[1 << 20];
-                await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                await using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                     buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan))
                 {
                     while (copied < file.Length)
@@ -167,26 +168,33 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
                     await output.FlushAsync(cancellationToken).ConfigureAwait(false);
                 }
 
+                var onDisk = new FileInfo(partial).Length;
+                if (onDisk != copied)
+                {
+                    throw new IOException($"Die geschriebene Datei hat {onDisk} statt der erwarteten {copied} Bytes.");
+                }
+
                 var hashText = hash is null ? null : Convert.ToHexString(hash.GetHashAndReset());
                 if (options.SkipDuplicates && hashText is not null && !seenHashes.Add(hashText))
                 {
-                    TryDelete(target);
+                    TryDelete(partial);
                     results.Add(new RecoveryFileResult(sourceName, null, RecoveryOutcome.SkippedDuplicate, 0, 0, hashText,
                         "Inhaltsgleich mit einem zuvor wiederhergestellten Signaturfund, nicht erneut gespeichert."));
                     continue;
                 }
+                File.Move(partial, target, false);
                 results.Add(new RecoveryFileResult(sourceName, target, RecoveryOutcome.Recovered, copied, 0, hashText,
                     $"Signaturfund ({file.Integrity}) als Rohdaten wiederhergestellt."));
                 written += copied;
             }
             catch (OperationCanceledException)
             {
-                TryDelete(target);
+                TryDelete(partial);
                 throw;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                TryDelete(target);
+                TryDelete(partial);
                 results.Add(new RecoveryFileResult(sourceName, null, RecoveryOutcome.Failed, 0, 0, null,
                     "Signaturfund konnte nicht geschrieben werden: " + exception.Message));
             }
@@ -214,6 +222,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
         CancellationToken cancellationToken)
     {
         string target;
+        string partial;
 
         try
         {
@@ -228,7 +237,8 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
             target = MakeUnique(target);
             var targetDirectory = Path.GetDirectoryName(target)!;
             Directory.CreateDirectory(targetDirectory);
-            EnsureNoReparsePoints(targetDirectory);
+            PathSecurity.EnsureNoReparsePoints(targetDirectory);
+            partial = MakeUnique(target + ".partial");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -240,7 +250,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
             ContentCopyResult copy;
             string? hashText;
 
-            await using (var file = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous))
+            await using (var file = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.Asynchronous))
             {
                 using var hash = options.ComputeHash || options.SkipDuplicates
                     ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256)
@@ -252,16 +262,27 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
                 hashText = hash is null ? null : Convert.ToHexString(hash.GetHashAndReset());
             }
 
+            var onDisk = new FileInfo(partial).Length;
+
+            if (onDisk != copy.BytesWritten)
+            {
+                TryDelete(partial);
+
+                return Failed(entry, $"Die geschriebene Datei hat {onDisk} statt der erwarteten {copy.BytesWritten} Bytes und wurde verworfen.");
+            }
+
             if (entry.Modified is { } modified)
             {
                 try
                 {
-                    File.SetLastWriteTimeUtc(target, modified.UtcDateTime);
+                    File.SetLastWriteTimeUtc(partial, modified.UtcDateTime);
                 }
                 catch (ArgumentOutOfRangeException)
                 {
                 }
             }
+
+            File.Move(partial, target, false);
 
             if (options.SkipDuplicates && hashText is not null && entry.Size > 0)
             {
@@ -282,9 +303,12 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
                 }
             }
 
-            var complete = copy.BytesWritten >= entry.Size && copy.UnreadableBytes == 0;
+            var unverifiedDeleted = entry.IsDeleted && entry.Availability != DataAvailability.Allocated;
+            var complete = copy.BytesWritten >= entry.Size && copy.UnreadableBytes == 0 && !unverifiedDeleted;
             var message = complete
                 ? "Wiederhergestellt."
+                : unverifiedDeleted && copy.BytesWritten >= entry.Size && copy.UnreadableBytes == 0
+                    ? "Gelöschte Datei kopiert. Der Inhalt kann nicht bestätigt werden, die Cluster können nach dem Löschen überschrieben worden sein."
                 : copy.UnreadableBytes > 0
                     ? $"Wiederhergestellt, {copy.UnreadableBytes} Bytes waren nicht lesbar und sind mit Nullen gefüllt."
                     : $"Nur {copy.BytesWritten} von {entry.Size} Bytes standen zur Verfügung.";
@@ -300,44 +324,15 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
         }
         catch (OperationCanceledException)
         {
-            TryDelete(target);
+            TryDelete(partial);
 
             throw;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            TryDelete(target);
+            TryDelete(partial);
 
             return Failed(entry, "Schreiben fehlgeschlagen: " + exception.Message);
-        }
-    }
-
-    private static void EnsureNoReparsePoints(string path)
-    {
-        var fullPath = Path.GetFullPath(path);
-        var volumeRoot = Path.GetPathRoot(fullPath);
-
-        if (string.IsNullOrEmpty(volumeRoot))
-        {
-            throw new IOException("Der Zielpfad besitzt kein gültiges Stammverzeichnis.");
-        }
-
-        var current = volumeRoot;
-        var remainder = fullPath[volumeRoot.Length..];
-
-        foreach (var segment in remainder.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
-        {
-            current = Path.Combine(current, segment);
-
-            if (!Directory.Exists(current))
-            {
-                continue;
-            }
-
-            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-            {
-                throw new IOException($"Der Wiederherstellungspfad enthält einen symbolischen Link oder eine Verzeichnis-Verknüpfung: {current}");
-            }
         }
     }
 

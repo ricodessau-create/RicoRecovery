@@ -264,26 +264,30 @@ public sealed class ImagesViewModel : PageViewModel
             return;
         }
 
-        var previous = await ImageStateStore.LoadAsync(target).ConfigureAwait(true);
-        var resumable = previous is { Completed: false } && File.Exists(target);
+        var workPath = ImageCreator.WorkingPath(target);
+        var previous = await ImageStateStore.LoadAsync(workPath).ConfigureAwait(true);
+        var resumable = previous is { Completed: false } && File.Exists(workPath);
+        var overwrite = false;
 
-        if (!resumable && File.Exists(target))
+        if (File.Exists(target))
         {
-            var overwrite = MessageBox.Show(
-                $"Die Datei existiert bereits und wird überschrieben:\n\n{target}\n\nFortfahren?",
+            var answer = MessageBox.Show(
+                $"Die Datei existiert bereits und wird ersetzt, sobald das neue Abbild vollständig ist:\n\n{target}\n\nFortfahren?",
                 "Abbild erstellen",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
-            if (overwrite != MessageBoxResult.Yes)
+            if (answer != MessageBoxResult.Yes)
             {
                 return;
             }
+
+            overwrite = true;
         }
 
         var confirmation = MessageBox.Show(
             (resumable ? "Die begonnene Abbilderstellung wird fortgesetzt.\n\n" : string.Empty)
-            + $"Von {sourceInfo.DisplayName} ({SizeFormatter.Format(disk.SizeBytes)}) wird ein vollständiges Abbild erstellt.\n\nZiel: {target}\n\nDas Ziel muss auf einem anderen physischen Datenträger liegen. Der Quelldatenträger wird ausschließlich gelesen. Fortfahren?",
+            + $"Das Abbild wird zuerst als „{Path.GetFileName(workPath)}“ geschrieben und erst nach dem vollständigen Kopieren umbenannt.\n\nVon {sourceInfo.DisplayName} ({SizeFormatter.Format(disk.SizeBytes)}) wird ein vollständiges Abbild erstellt.\n\nZiel: {target}\n\nDas Ziel muss auf einem anderen physischen Datenträger liegen. Der Quelldatenträger wird ausschließlich gelesen. Fortfahren?",
             "Abbild erstellen",
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
@@ -303,7 +307,7 @@ public sealed class ImagesViewModel : PageViewModel
         {
             using var source = await sourceInfo.OpenAsync(token).ConfigureAwait(true);
             var progress = new Progress<ScanProgress>(OnProgress);
-            var result = await new ImageCreator().CreateAsync(source, target, BuildOptions(), progress, token).ConfigureAwait(true);
+            var result = await new ImageCreator().CreateAsync(source, target, BuildOptions() with { AllowOverwrite = overwrite }, progress, token).ConfigureAwait(true);
 
             lastBadRangeCount = result.BadRanges.Count;
 

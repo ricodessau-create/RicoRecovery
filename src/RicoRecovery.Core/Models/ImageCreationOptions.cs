@@ -9,5 +9,7 @@ public sealed record ImageCreationOptions(
     bool Resume,
     bool ComputeHash)
 {
+    public bool AllowOverwrite { get; init; }
+
     public static ImageCreationOptions Default { get; } = new(1 << 20, 3, 100, 128, 16, true, false);
 }

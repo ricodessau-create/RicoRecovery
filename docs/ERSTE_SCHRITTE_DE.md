@@ -9,7 +9,7 @@
 3. Scanne bevorzugt das Abbild, damit das Original nicht unnötig belastet wird.
 4. Nutze zuerst den Schnellscan, wenn Dateisystemstrukturen noch vorhanden sein könnten.
 5. Nutze den Tiefenscan, wenn der Schnellscan nicht die benötigten Dateien findet oder das Dateisystem fehlt.
-6. Prüfe Integritätsstatus und Vorschau. „Gefunden“ bedeutet nicht automatisch „vollständig“.
+6. Prüfe Integritätsstatus und Vorschau. „Gefunden“ bedeutet nicht automatisch „vollständig“. Gelöschte Dateien erscheinen bewusst nur „mit Fehlern“ wiederhergestellt, weil ihr Inhalt nicht bestätigt werden kann.
 7. Stelle Dateien auf einem anderen physischen Datenträger wieder her.
 8. Kontrolliere die wiederhergestellten Dateien manuell.
 

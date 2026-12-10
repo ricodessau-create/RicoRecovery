@@ -87,11 +87,13 @@ public sealed class ImageCreatorTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             new ImageCreator().CreateAsync(new CancelAfterSource(new MemoryBlockSource(data), cancellation, 5), path, FastOptions, null, cancellation.Token));
 
-        var state = await ImageStateStore.LoadAsync(path);
+        var state = await ImageStateStore.LoadAsync(ImageCreator.WorkingPath(path));
 
         Assert.NotNull(state);
         Assert.False(state.Completed);
         Assert.InRange(state.NextOffset, 1, data.Length - 1);
+        Assert.False(File.Exists(path));
+        Assert.True(File.Exists(ImageCreator.WorkingPath(path)));
 
         var result = await new ImageCreator().CreateAsync(new MemoryBlockSource(data), path, FastOptions);
 
@@ -99,6 +101,79 @@ public sealed class ImageCreatorTests : IDisposable
         Assert.True(result.Completed);
         Assert.Equal(Convert.ToHexString(SHA256.HashData(data)), result.Sha256);
         Assert.Equal(data, await File.ReadAllBytesAsync(path));
+        Assert.False(File.Exists(ImageCreator.WorkingPath(path)));
+        Assert.Null(await ImageStateStore.LoadAsync(ImageCreator.WorkingPath(path)));
+        Assert.True((await ImageStateStore.LoadAsync(path))!.Completed);
+    }
+
+    [Fact]
+    public async Task ExistingTargetIsNeverOverwrittenByDefault()
+    {
+        Directory.CreateDirectory(directory);
+        var path = ImagePath("vorhanden.img");
+        var original = ScanHelper.Pattern(2048);
+        await File.WriteAllBytesAsync(path, original);
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            new ImageCreator().CreateAsync(new MemoryBlockSource(ScanHelper.Pattern(8192)), path, FastOptions));
+
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+        Assert.False(File.Exists(ImageCreator.WorkingPath(path)));
+    }
+
+    [Fact]
+    public async Task ExistingTargetIsReplacedWhenOverwriteIsExplicitlyAllowed()
+    {
+        Directory.CreateDirectory(directory);
+        var path = ImagePath("ersetzen.img");
+        await File.WriteAllBytesAsync(path, ScanHelper.Pattern(2048));
+        var data = ScanHelper.Pattern(16 * 1024);
+
+        var result = await new ImageCreator().CreateAsync(
+            new MemoryBlockSource(data),
+            path,
+            FastOptions with { AllowOverwrite = true });
+
+        Assert.True(result.Completed);
+        Assert.Equal(data, await File.ReadAllBytesAsync(path));
+        Assert.False(File.Exists(ImageCreator.WorkingPath(path)));
+    }
+
+    [Fact]
+    public async Task CancelledCreationNeverLeavesAFileUnderTheFinalName()
+    {
+        var data = ScanHelper.Pattern(64 * 1024);
+        var path = ImagePath("abgebrochen.img");
+        using var cancellation = new CancellationTokenSource();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new ImageCreator().CreateAsync(new CancelAfterSource(new MemoryBlockSource(data), cancellation, 5), path, FastOptions, null, cancellation.Token));
+
+        Assert.False(File.Exists(path));
+        Assert.Null(await ImageStateStore.LoadAsync(path));
+        Assert.True(File.Exists(ImageCreator.WorkingPath(path)));
+    }
+
+    [Fact]
+    public async Task ImageCreationRejectsReparsePointInParentDirectory()
+    {
+        var real = ImagePath("echt");
+        var linked = ImagePath("verknuepft");
+        Directory.CreateDirectory(real);
+
+        try
+        {
+            Directory.CreateSymbolicLink(linked, real);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or PlatformNotSupportedException or IOException)
+        {
+            return;
+        }
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            new ImageCreator().CreateAsync(new MemoryBlockSource(ScanHelper.Pattern(8192)), Path.Combine(linked, "x.img"), FastOptions));
+
+        Assert.Empty(Directory.GetFileSystemEntries(real));
     }
 
     [Fact]
