@@ -236,6 +236,7 @@ public sealed class DiskSelectionViewModel : PageViewModel
             var result = await new ImageCreator().CreateAsync(
                 source,
                 dialog.FileName,
+                ImageCreationOptions.Default with { AllowOverwrite = true },
                 progress: progress,
                 cancellationToken: CancellationToken.None).ConfigureAwait(true);
 
