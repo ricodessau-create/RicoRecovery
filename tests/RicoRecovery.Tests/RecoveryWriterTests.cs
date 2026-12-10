@@ -287,6 +287,65 @@ public sealed class RecoveryWriterTests : IDisposable
         Assert.Equal(1.0, progress.Reports[^1].Fraction);
     }
 
+    [Fact]
+    public async Task NoPartialFilesRemainAfterSuccessfulRecovery()
+    {
+        var (image, items, data) = await FatWithOneFile();
+
+        var report = await Writer().RecoverAsync(new MemoryBlockSource(image), items, Options());
+
+        Assert.Equal(1, report.Recovered);
+        Assert.Empty(Directory.GetFiles(Destination, "*.partial", SearchOption.AllDirectories));
+        Assert.Equal(data.Length, new FileInfo(Path.Combine(Destination, "A.BIN")).Length);
+    }
+
+    [Fact]
+    public async Task NoPartialFilesRemainAfterSuccessfulCarvedRecovery()
+    {
+        var data = ScanHelper.Pattern(1500);
+        var carved = new StoredCarvedFile(0, data.Length, "PNG", "png", IntegrityStatus.Valid, null);
+
+        var report = await Writer().RecoverCarvedAsync(new MemoryBlockSource(data), [carved], Options());
+
+        Assert.Equal(1, report.Recovered);
+        Assert.Empty(Directory.GetFiles(Destination, "*.partial", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task ExistingFilesAreNeverOverwritten()
+    {
+        var (image, items, data) = await FatWithOneFile();
+        var existing = Path.Combine(Destination, "A.BIN");
+        var original = "bestehende Datei"u8.ToArray();
+        Directory.CreateDirectory(Destination);
+        await File.WriteAllBytesAsync(existing, original);
+
+        var report = await Writer().RecoverAsync(new MemoryBlockSource(image), items, Options());
+
+        var result = Assert.Single(report.Files);
+        Assert.Equal(RecoveryOutcome.Recovered, result.Outcome);
+        Assert.NotEqual(existing, result.DestinationPath);
+        Assert.Equal(original, await File.ReadAllBytesAsync(existing));
+        Assert.Equal(data, await File.ReadAllBytesAsync(result.DestinationPath!));
+    }
+
+    [Fact]
+    public async Task StalePartialFileFromAnEarlierRunIsNotTouched()
+    {
+        var (image, items, data) = await FatWithOneFile();
+        var stale = Path.Combine(Destination, "A.BIN.partial");
+        var junk = "unvollständig"u8.ToArray();
+        Directory.CreateDirectory(Destination);
+        await File.WriteAllBytesAsync(stale, junk);
+
+        var report = await Writer().RecoverAsync(new MemoryBlockSource(image), items, Options());
+
+        var result = Assert.Single(report.Files);
+        Assert.Equal(RecoveryOutcome.Recovered, result.Outcome);
+        Assert.Equal(junk, await File.ReadAllBytesAsync(stale));
+        Assert.Equal(data, await File.ReadAllBytesAsync(result.DestinationPath!));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(root))
