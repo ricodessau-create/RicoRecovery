@@ -14,6 +14,8 @@ Die Anwendung enthält Analyzer für:
 - EXT3
 - EXT4
 
+Die Analyse wurde automatisiert mit echten, vom Betriebssystem erzeugten Abbildern geprüft: NTFS, FAT32 und exFAT unter Windows sowie ext2, ext3 und ext4 mit mke2fs. Geprüft wurde das Finden und identische Wiederherstellen aktiver Dateien. Der Inhalt gelöschter Dateien konnte in dieser Prüfung nicht belegt werden, weil das Testsystem freigegebene Bereiche leerte. Fragmentierte oder beschädigte ext-Dateisysteme und der Zugriff auf echte Hardware wurden nicht geprüft.
+
 Ob gelöschte Dateien wiederherstellbar sind, hängt unter anderem davon ab, ob Metadaten und Datenbereiche noch vorhanden sind und ob die betreffenden Cluster überschrieben wurden.
 
 ## Signatur-Carving
