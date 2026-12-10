@@ -69,9 +69,6 @@ assign
     Add-RandomFile $root 'DOCS\inner.bin' 70000 $fileSystem $false | Out-Null
     Add-RandomFile $root 'tiny.bin' 100 $fileSystem $false | Out-Null
 
-    $gone = Add-RandomFile $root 'GONE.bin' 200000 $fileSystem $true
-    Remove-Item $gone -Force
-
     $fragPath = Join-Path $root 'FRAG.bin'
     $fragContent = New-Object System.IO.MemoryStream
     for ($index = 1; $index -le 6; $index++) {
@@ -84,6 +81,9 @@ assign
         [System.IO.File]::WriteAllBytes($fillPath, [System.Security.Cryptography.RandomNumberGenerator]::GetBytes(40000))
     }
     1..6 | ForEach-Object { Remove-Item (Join-Path $root "FILL$_.bin") -Force }
+
+    $gone = Add-RandomFile $root 'GONE.bin' 200000 $fileSystem $true
+    Remove-Item $gone -Force
     $manifest.Add([pscustomobject]@{
         fs      = $fileSystem
         path    = '/FRAG.bin'

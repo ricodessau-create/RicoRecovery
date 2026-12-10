@@ -83,11 +83,15 @@ public sealed class RealFileSystemImageTests(ITestOutputHelper output) : IDispos
                         problems.Add($"[{group.Key}] {expected.Path}: Inhalt weicht ab (SHA-256 {result.Sha256} statt {expected.Sha256}).");
                     }
                 }
-                else if (result.Outcome == RecoveryOutcome.Recovered && !hashMatches)
+                else if (result.Outcome == RecoveryOutcome.Recovered)
                 {
-                    problems.Add($"[{group.Key}] {expected.Path}: gelöschte Datei als vollständig wiederhergestellt gemeldet, aber der Inhalt weicht ab.");
+                    problems.Add($"[{group.Key}] {expected.Path}: gelöschte Datei darf nie ohne Vorbehalt als Recovered gemeldet werden (Hash gleich: {hashMatches}).");
                 }
-                else if (recovered && hashMatches)
+                else if (recovered && !hashMatches)
+                {
+                    problems.Add($"[{group.Key}] {expected.Path}: gelöschte Datei wurde zuletzt gelöscht, der Inhalt muss identisch sein.");
+                }
+                else if (recovered)
                 {
                     output.WriteLine($"[{group.Key}] {expected.Path}: gelöschte Datei vollständig und identisch wiederhergestellt.");
                 }

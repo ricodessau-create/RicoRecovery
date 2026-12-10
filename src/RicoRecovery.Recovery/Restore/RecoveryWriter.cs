@@ -303,9 +303,12 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
                 }
             }
 
-            var complete = copy.BytesWritten >= entry.Size && copy.UnreadableBytes == 0;
+            var unverifiedDeleted = entry.IsDeleted && entry.Availability != DataAvailability.Allocated;
+            var complete = copy.BytesWritten >= entry.Size && copy.UnreadableBytes == 0 && !unverifiedDeleted;
             var message = complete
                 ? "Wiederhergestellt."
+                : unverifiedDeleted && copy.BytesWritten >= entry.Size && copy.UnreadableBytes == 0
+                    ? "Gelöschte Datei kopiert. Der Inhalt kann nicht bestätigt werden, die Cluster können nach dem Löschen überschrieben worden sein."
                 : copy.UnreadableBytes > 0
                     ? $"Wiederhergestellt, {copy.UnreadableBytes} Bytes waren nicht lesbar und sind mit Nullen gefüllt."
                     : $"Nur {copy.BytesWritten} von {entry.Size} Bytes standen zur Verfügung.";
