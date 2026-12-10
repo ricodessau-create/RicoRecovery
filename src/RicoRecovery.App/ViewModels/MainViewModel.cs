@@ -44,10 +44,15 @@ public sealed class MainViewModel : ObservableObject
             progressItem,
             foundFilesItem,
             previewItem,
-            recoveryItem
+            recoveryItem,
+            new NavigationItemViewModel(PageId.Images, "Abbilder", "\uE7F1", true),
+            new NavigationItemViewModel(PageId.Logs, "Protokolle", "\uE9D9", true)
         ];
 
-        SettingsItems = [];
+        SettingsItems =
+        [
+            new NavigationItemViewModel(PageId.Settings, "Einstellungen", "\uE713", true)
+        ];
 
         foreach (var item in NavigationItems.Concat(SettingsItems))
         {
@@ -121,6 +126,9 @@ public sealed class MainViewModel : ObservableObject
             PageId.FoundFiles => new FoundFilesViewModel(services, state),
             PageId.Preview => new PreviewViewModel(state),
             PageId.Recovery => new RecoveryViewModel(services, state),
+            PageId.Images => new ImagesViewModel(services, state),
+            PageId.Logs => new LogsViewModel(services, state),
+            PageId.Settings => new SettingsViewModel(services),
             _ => null
         };
 
