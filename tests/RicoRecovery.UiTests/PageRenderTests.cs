@@ -100,6 +100,9 @@ public sealed class PageRenderTests
                 Settle();
             }
 
+            var dump = new System.Text.StringBuilder($"== {page} current={viewModel.CurrentPage.GetType().Name}\n");
+            Dump((DependencyObject)window.Content, 0, dump);
+            File.AppendAllText(Path.Combine(shots, "tree.txt"), dump.ToString());
             Save(window, Path.Combine(shots, $"{(int)page:00}-{page}.png"));
         }
 
@@ -117,6 +120,20 @@ public sealed class PageRenderTests
         application.Shutdown();
 
         Assert.True(errors.Messages.Count == 0, string.Join(Environment.NewLine, errors.Messages));
+    }
+
+    private static void Dump(DependencyObject node, int depth, System.Text.StringBuilder text)
+    {
+        if (node is UserControl or ContentControl or ScrollViewer or DockPanel)
+        {
+            var element = (FrameworkElement)node;
+            text.AppendLine($"{new string(' ', depth)}{node.GetType().Name} {element.ActualWidth:0}x{element.ActualHeight:0} {element.Visibility} {element.Opacity}");
+        }
+
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(node); index++)
+        {
+            Dump(VisualTreeHelper.GetChild(node, index), depth + 1, text);
+        }
     }
 
     private static void Settle()
