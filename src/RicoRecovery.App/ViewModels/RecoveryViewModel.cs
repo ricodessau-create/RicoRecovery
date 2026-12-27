@@ -154,7 +154,7 @@ public sealed class RecoveryViewModel : PageViewModel
             Destination,
             SourceDiskIndices(source),
             source.ImagePath,
-            state.SelectedEntries.Sum(entry => entry.Size) + state.SelectedCarvedFiles.Sum(file => file.Length));
+            RequiredBytes());
 
         safetyReport = report;
 
@@ -165,6 +165,18 @@ public sealed class RecoveryViewModel : PageViewModel
         RaiseStartChanged();
 
         return report;
+    }
+
+    private long RequiredBytes()
+    {
+        long total = 0;
+
+        foreach (var size in state.SelectedEntries.Select(entry => entry.Size).Concat(state.SelectedCarvedFiles.Select(file => file.Length)))
+        {
+            total = size > long.MaxValue - total ? long.MaxValue : total + Math.Max(0, size);
+        }
+
+        return total;
     }
 
     private static string SeverityLabel(SafetySeverity severity) => severity switch
@@ -184,7 +196,7 @@ public sealed class RecoveryViewModel : PageViewModel
 
     private bool CanStart()
     {
-        if (IsRunning || SelectedCount == 0 || string.IsNullOrWhiteSpace(Destination) || state.Source is null || state.Source.Key != state.ResultsSourceKey)
+        if (IsRunning || state.IsBusy || SelectedCount == 0 || string.IsNullOrWhiteSpace(Destination) || state.Source is null || state.Source.Key != state.ResultsSourceKey)
         {
             return false;
         }
@@ -219,6 +231,7 @@ public sealed class RecoveryViewModel : PageViewModel
         }
 
         IsRunning = true;
+        state.IsRecoveryRunning = true;
         cancellation = new CancellationTokenSource();
 
         var token = cancellation.Token;
@@ -250,16 +263,19 @@ public sealed class RecoveryViewModel : PageViewModel
                 .Select(entry => new RecoveryItem(entry, RecoverabilityEvaluator.Evaluate(entry)))
                 .ToList();
 
-            var reporter = new Progress<ScanProgress>(value => Progress = Math.Clamp(value.Fraction * 100, 0, 100));
+            var fileShare = SelectedCount == 0 ? 0 : 100.0 * state.SelectedEntries.Count / SelectedCount;
+            var reporter = new Progress<ScanProgress>(value => Progress = Math.Clamp(value.Fraction * fileShare, 0, 100));
+            var carvedReporter = new Progress<ScanProgress>(value => Progress = Math.Clamp(fileShare + value.Fraction * (100 - fileShare), 0, 100));
+            var carvedFiles = state.SelectedCarvedFiles;
             var writer = new RecoveryWriter(services.Safety);
 
             var fileReport = items.Count == 0
                 ? new RecoveryReport(Array.Empty<RecoveryFileResult>(), 0, 0, 0, 0)
-                : await writer.RecoverAsync(block, items, options, reporter, token);
+                : await Task.Run(() => writer.RecoverAsync(block, items, options, reporter, token), token);
 
-            var carvedReport = state.SelectedCarvedFiles.Count == 0
+            var carvedReport = carvedFiles.Count == 0
                 ? new RecoveryReport(Array.Empty<RecoveryFileResult>(), 0, 0, 0, 0)
-                : await writer.RecoverCarvedAsync(block, state.SelectedCarvedFiles, options, token);
+                : await Task.Run(() => writer.RecoverCarvedAsync(block, carvedFiles, options, token, carvedReporter), token);
 
             var recovery = new RecoveryReport(
                 fileReport.Files.Concat(carvedReport.Files).ToList(),
@@ -278,7 +294,7 @@ public sealed class RecoveryViewModel : PageViewModel
         {
             Status = "Wiederherstellung abgebrochen. Bereits vollständig geschriebene Dateien bleiben im Zielordner erhalten.";
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception exception)
         {
             Status = "Wiederherstellung fehlgeschlagen: " + exception.Message;
         }
@@ -287,6 +303,7 @@ public sealed class RecoveryViewModel : PageViewModel
             cancellation?.Dispose();
             cancellation = null;
             IsRunning = false;
+            state.IsRecoveryRunning = false;
         }
     }
 }

@@ -32,7 +32,7 @@ public static class ImageVerifier
             cancellationToken.ThrowIfCancellationRequested();
 
             var length = (int)Math.Min(ChunkBytes, source.Length - offset);
-            var leftRead = await ReadFullAsync(source, offset, left.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
+            var leftRead = await ReadSourceAsync(source, offset, left.AsMemory(0, length), sectorSize, excluded, cancellationToken).ConfigureAwait(false);
             var rightRead = await ReadFullAsync(image, offset, right.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
 
             if (leftRead != length || rightRead != length)
@@ -68,6 +68,40 @@ public static class ImageVerifier
         }
 
         return new ImageVerificationResult(true, -1, compared);
+    }
+
+    private static async Task<int> ReadSourceAsync(
+        IBlockSource source,
+        long offset,
+        Memory<byte> memory,
+        int sectorSize,
+        IReadOnlyList<BadRange> excluded,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ReadFullAsync(source, offset, memory, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            for (var inner = 0; inner < memory.Length; inner += sectorSize)
+            {
+                var sector = memory.Slice(inner, Math.Min(sectorSize, memory.Length - inner));
+
+                if (IsExcluded(excluded, offset + inner))
+                {
+                    sector.Span.Clear();
+                    continue;
+                }
+
+                if (await ReadFullAsync(source, offset + inner, sector, cancellationToken).ConfigureAwait(false) != sector.Length)
+                {
+                    return inner;
+                }
+            }
+
+            return memory.Length;
+        }
     }
 
     private static bool IsExcluded(IReadOnlyList<BadRange> excluded, long position)

@@ -59,7 +59,7 @@ public sealed class LogsViewModel : PageViewModel
         ExportJsonCommand = new AsyncRelayCommand(() => ExportAsync("Json"), () => selectedSession is not null);
         ExportCsvCommand = new AsyncRelayCommand(() => ExportAsync("Csv"), () => selectedSession is not null);
         DeleteCommand = new RelayCommand(Delete, () => selectedSession is not null && !IsRunning(selectedSession));
-        OpenResultsCommand = new RelayCommand(OpenResults, () => selectedSession is { Session.Status: SessionStatus.Completed or SessionStatus.Cancelled });
+        OpenResultsCommand = new RelayCommand(OpenResults, () => selectedSession is { Session.Status: not SessionStatus.Running });
     }
 
     public ObservableCollection<LogSessionItemViewModel> Sessions { get; } = [];

@@ -1,3 +1,4 @@
+using System.Windows.Data;
 using System.IO;
 using System.Collections.ObjectModel;
 using System.Text.Json;
@@ -15,6 +16,9 @@ public sealed class FoundFilesViewModel : PageViewModel
     private readonly AppServices services;
     private readonly AppState state;
     private string filter = string.Empty;
+    private int loadVersion;
+    private (Guid Id, SessionStatus Status, long Files)? loaded;
+    private ObservableCollection<FoundFileRowViewModel> files = [];
     private bool isLoading;
     private bool selectAll;
     private bool bulkUpdate;
@@ -25,7 +29,7 @@ public sealed class FoundFilesViewModel : PageViewModel
     {
         this.services = services;
         this.state = state;
-        RefreshCommand = new RelayCommand(() => _ = LoadAsync());
+        RefreshCommand = new RelayCommand(() => _ = LoadAsync(true));
         SelectAllCommand = new RelayCommand(() => SetAllSelected(true), () => Files.Count > 0);
         ClearSelectionCommand = new RelayCommand(() => SetAllSelected(false), () => SelectedCount > 0);
         PreviewCommand = new RelayCommand(OpenPreview, CanOpenPreview);
@@ -39,7 +43,11 @@ public sealed class FoundFilesViewModel : PageViewModel
         };
     }
 
-    public ObservableCollection<FoundFileRowViewModel> Files { get; } = [];
+    public ObservableCollection<FoundFileRowViewModel> Files
+    {
+        get => files;
+        private set => SetProperty(ref files, value);
+    }
 
     public ICommand RefreshCommand { get; }
 
@@ -89,7 +97,7 @@ public sealed class FoundFilesViewModel : PageViewModel
 
     public int TotalCount => Files.Count;
 
-    public int VisibleCount => Files.Count(item => item.IsVisible);
+    public int VisibleCount => Files.Count(Matches);
 
     public int SelectedCount => Files.Count(item => item.IsSelected);
 
@@ -103,66 +111,100 @@ public sealed class FoundFilesViewModel : PageViewModel
 
     private bool CanOpenRecovery() => HasMatchingSource && Files.Any(item => item.IsSelected);
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool force = false)
     {
+        var version = ++loadVersion;
+        ScanSession? session = null;
+
+        try
+        {
+            session = state.LastSessionId is { } current ? services.Sessions.Load(current) : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            StatusText = "Ergebnisse konnten nicht gelesen werden: " + exception.Message;
+            return;
+        }
+
+        if (!force && session is not null && loaded == (session.Id, session.Status, session.FilesFound))
+        {
+            IsLoading = false;
+            RaiseCommandStates();
+            return;
+        }
+
+        loaded = null;
         state.SelectedEntry = null;
         state.SelectedEntries = Array.Empty<FileSystemEntry>();
         state.SelectedCarvedFiles = Array.Empty<StoredCarvedFile>();
-        Files.Clear();
+        Show([]);
 
-        if (state.LastSessionId is not { } id)
+        if (session is null)
         {
-            StatusText = "Es gibt noch keine Scan-Ergebnisse.";
+            StatusText = state.LastSessionId is null ? "Es gibt noch keine Scan-Ergebnisse." : "Die Scan-Sitzung wurde nicht gefunden.";
             state.ResultsSourceKey = null;
-            NotifyCounts();
-
+            IsLoading = false;
             return;
         }
 
         IsLoading = true;
-        bulkUpdate = true;
+        StatusText = "Ergebnisse werden geladen …";
 
         try
         {
-            var session = services.Sessions.Load(id);
+            var id = session.Id;
+            var rows = await Task.Run(() => ReadRowsAsync(id));
 
-            if (session is null)
+            if (version != loadVersion)
             {
-                StatusText = "Die Scan-Sitzung wurde nicht gefunden.";
-
                 return;
             }
 
             state.ResultsSourceKey = session.SourceKey;
 
-            var count = 0;
-
-            await foreach (var item in services.Sessions.ReadItemsAsync(id))
+            foreach (var row in rows)
             {
-                Attach(new FoundFileRowViewModel(item.Entry, RecoverabilityEvaluator.Evaluate(item.Entry)));
-                count++;
+                Attach(row);
             }
 
-            await foreach (var carved in services.Sessions.ReadCarvedAsync(id))
-            {
-                Attach(FoundFileRowViewModel.FromCarved(carved));
-                count++;
-            }
+            Show(rows);
+            loaded = (session.Id, session.Status, session.FilesFound);
 
             StatusText = HasMatchingSource
-                ? $"{session.SourceName}  ·  {session.Created:dd.MM.yyyy HH:mm}  ·  {count:N0} Funde. Die Einschätzung ist eine technische Prognose, keine Erfolgsgarantie."
-                : $"{session.SourceName}  ·  {count:N0} Funde geladen. Wähle die ursprüngliche Scanquelle erneut aus, bevor du Vorschau oder Wiederherstellung verwendest.";
+                ? $"{session.SourceName}  ·  {session.Created:dd.MM.yyyy HH:mm}  ·  {rows.Count:N0} Funde. Die Einschätzung ist eine technische Prognose, keine Erfolgsgarantie."
+                : $"{session.SourceName}  ·  {rows.Count:N0} Funde geladen. Wähle die ursprüngliche Scanquelle erneut aus, bevor du Vorschau oder Wiederherstellung verwendest.";
         }
-        catch (Exception exception) when (exception is IOException or JsonException)
+        catch (Exception exception)
         {
-            StatusText = "Ergebnisse konnten nicht gelesen werden: " + exception.Message;
+            if (version == loadVersion)
+            {
+                StatusText = "Ergebnisse konnten nicht gelesen werden: " + exception.Message;
+            }
         }
         finally
         {
-            bulkUpdate = false;
-            IsLoading = false;
-            ApplyFilter();
+            if (version == loadVersion)
+            {
+                IsLoading = false;
+            }
         }
+    }
+
+    private async Task<List<FoundFileRowViewModel>> ReadRowsAsync(Guid id)
+    {
+        var rows = new List<FoundFileRowViewModel>();
+
+        await foreach (var item in services.Sessions.ReadItemsAsync(id))
+        {
+            rows.Add(new FoundFileRowViewModel(item.Entry, RecoverabilityEvaluator.Evaluate(item.Entry)));
+        }
+
+        await foreach (var carved in services.Sessions.ReadCarvedAsync(id))
+        {
+            rows.Add(FoundFileRowViewModel.FromCarved(carved));
+        }
+
+        return rows;
     }
 
     private void Attach(FoundFileRowViewModel row)
@@ -174,9 +216,23 @@ public sealed class FoundFilesViewModel : PageViewModel
                 NotifyCounts();
             }
         };
-
-        Files.Add(row);
     }
+
+    private void Show(List<FoundFileRowViewModel> rows)
+    {
+        Files = new ObservableCollection<FoundFileRowViewModel>(rows);
+        CollectionViewSource.GetDefaultView(Files).Filter = item => Matches((FoundFileRowViewModel)item);
+        selectAll = false;
+        OnPropertyChanged(nameof(SelectAll));
+        NotifyCounts();
+    }
+
+    private bool Matches(FoundFileRowViewModel file) =>
+        string.IsNullOrWhiteSpace(filter)
+        || file.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
+        || file.Path.Contains(filter, StringComparison.OrdinalIgnoreCase)
+        || file.FileSystem.Contains(filter, StringComparison.OrdinalIgnoreCase)
+        || file.TypeText.Contains(filter, StringComparison.OrdinalIgnoreCase);
 
     private void OpenRecovery()
     {
@@ -220,7 +276,7 @@ public sealed class FoundFilesViewModel : PageViewModel
 
         try
         {
-            foreach (var file in Files.Where(item => item.IsVisible && item.IsSelectable))
+            foreach (var file in Files.Where(item => item.IsSelectable && Matches(item)).ToList())
             {
                 file.IsSelected = value;
             }
@@ -235,15 +291,7 @@ public sealed class FoundFilesViewModel : PageViewModel
 
     private void ApplyFilter()
     {
-        foreach (var file in Files)
-        {
-            file.IsVisible = string.IsNullOrWhiteSpace(filter)
-                || file.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || file.Path.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || file.FileSystem.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || file.TypeText.Contains(filter, StringComparison.OrdinalIgnoreCase);
-        }
-
+        CollectionViewSource.GetDefaultView(Files).Refresh();
         NotifyCounts();
     }
 
@@ -267,7 +315,6 @@ public sealed class FoundFilesViewModel : PageViewModel
 
 public sealed class FoundFileRowViewModel : ObservableObject
 {
-    private bool isVisible = true;
     private bool isSelected;
 
     public FoundFileRowViewModel(FileSystemEntry entry, RecoverabilityAssessment assessment)
@@ -327,12 +374,6 @@ public sealed class FoundFileRowViewModel : ObservableObject
     public string ConditionDetail { get; }
 
     public bool IsSelectable { get; }
-
-    public bool IsVisible
-    {
-        get => isVisible;
-        set => SetProperty(ref isVisible, value);
-    }
 
     public bool IsSelected
     {

@@ -1,7 +1,7 @@
+using System.IO;
 using System.Collections.ObjectModel;
 using System.Reflection;
 using System.Windows.Input;
-using Microsoft.Win32;
 using RicoRecovery.App.Mvvm;
 using RicoRecovery.App.Services;
 using RicoRecovery.Core.Models;
@@ -12,6 +12,7 @@ public sealed class HomeViewModel : PageViewModel
 {
     private readonly AppServices services;
     private readonly AppState state;
+    private string? errorText;
 
     public HomeViewModel(AppServices services, AppState state)
         : base("Startseite", string.Empty)
@@ -41,6 +42,12 @@ public sealed class HomeViewModel : PageViewModel
 
     public bool NoRecent => Recent.Count == 0;
 
+    public string? ErrorText
+    {
+        get => errorText;
+        private set => SetProperty(ref errorText, value);
+    }
+
     public ICommand ChooseDiskCommand { get; }
 
     public ICommand OpenImageCommand { get; }
@@ -57,9 +64,16 @@ public sealed class HomeViewModel : PageViewModel
 
         if (!state.IsScanRunning)
         {
-            foreach (var session in services.Sessions.List().Take(3))
+            try
             {
-                Recent.Add(new RecentSessionViewModel(session));
+                foreach (var session in services.Sessions.List().Take(3))
+                {
+                    Recent.Add(new RecentSessionViewModel(session));
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                ErrorText = "Die letzten Sitzungen konnten nicht gelesen werden: " + exception.Message;
             }
         }
 
@@ -74,19 +88,15 @@ public sealed class HomeViewModel : PageViewModel
 
     private void OpenImage()
     {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Abbilddatei öffnen",
-            Filter = "Abbilddateien (*.img;*.dd;*.raw;*.bin;*.iso)|*.img;*.dd;*.raw;*.bin;*.iso|Alle Dateien (*.*)|*.*",
-            CheckFileExists = true
-        };
+        var source = ImagePicker.Pick(out var error);
+        ErrorText = error;
 
-        if (dialog.ShowDialog() != true)
+        if (source is null)
         {
             return;
         }
 
-        state.Source = ScanSource.FromImage(dialog.FileName);
+        state.Source = source;
         state.Navigate(PageId.ScanMethods);
     }
 }

@@ -54,32 +54,48 @@ public sealed class LostPartitionScanner
 
             if (data is null)
             {
-                var unreadable = $"Der Bereich ab Offset {chunkStart} ist nicht lesbar und wurde übersprungen.";
+                data = new byte[readLength];
+                var lost = 0;
+
+                for (var position = 0; position < readLength; position += sectorSize)
+                {
+                    var count = Math.Min(sectorSize, readLength - position);
+                    var sector = await SourceReader.ReadAsync(source, chunkStart + position, count, cancellationToken).ConfigureAwait(false);
+
+                    if (sector is null)
+                    {
+                        lost++;
+                    }
+                    else
+                    {
+                        sector.CopyTo(data, position);
+                    }
+                }
+
+                var unreadable = $"Ab Offset {chunkStart} sind {lost} Sektoren nicht lesbar und wurden übersprungen.";
                 warnings.Add(unreadable);
                 await LogAsync("Warnung", unreadable, cancellationToken).ConfigureAwait(false);
             }
-            else
+
+            foreach (var candidate in FindCandidates(data, chunkStart, chunkEnd, sectorSize))
             {
-                foreach (var candidate in FindCandidates(data, chunkStart, chunkEnd, sectorSize))
+                if (found.Any(existing => candidate >= existing.StartOffset && candidate < existing.StartOffset + existing.Length))
                 {
-                    if (found.Any(existing => candidate >= existing.StartOffset && candidate < existing.StartOffset + existing.Length))
-                    {
-                        continue;
-                    }
-
-                    var partition = await VerifyAsync(source, candidate, table, cancellationToken).ConfigureAwait(false);
-
-                    if (partition is null)
-                    {
-                        continue;
-                    }
-
-                    found.Add(partition);
-                    await LogAsync(
-                        "Info",
-                        $"Partition bei Offset {partition.StartOffset} gefunden: {partition.Type}, {partition.Length} Bytes, Partitionstabelle: {(partition.IsInPartitionTable ? "eingetragen" : "nicht eingetragen")}.",
-                        cancellationToken).ConfigureAwait(false);
+                    continue;
                 }
+
+                var partition = await VerifyAsync(source, candidate, table, cancellationToken).ConfigureAwait(false);
+
+                if (partition is null)
+                {
+                    continue;
+                }
+
+                found.Add(partition);
+                await LogAsync(
+                    "Info",
+                    $"Partition bei Offset {partition.StartOffset} gefunden: {partition.Type}, {partition.Length} Bytes, Partitionstabelle: {(partition.IsInPartitionTable ? "eingetragen" : "nicht eingetragen")}.",
+                    cancellationToken).ConfigureAwait(false);
             }
 
             tracker.Advance(chunkEnd - chunkStart);

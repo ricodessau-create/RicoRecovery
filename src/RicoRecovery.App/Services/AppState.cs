@@ -12,6 +12,7 @@ public sealed class AppState : ObservableObject
     private string? resultsSourceKey;
     private Guid? lastSessionId;
     private bool isScanRunning;
+    private bool isRecoveryRunning;
     private string statusText = "Bereit";
     private string progressBadge = string.Empty;
 
@@ -56,8 +57,28 @@ public sealed class AppState : ObservableObject
     public bool IsScanRunning
     {
         get => isScanRunning;
-        set => SetProperty(ref isScanRunning, value);
+        set
+        {
+            if (SetProperty(ref isScanRunning, value))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+            }
+        }
     }
+
+    public bool IsRecoveryRunning
+    {
+        get => isRecoveryRunning;
+        set
+        {
+            if (SetProperty(ref isRecoveryRunning, value))
+            {
+                OnPropertyChanged(nameof(IsBusy));
+            }
+        }
+    }
+
+    public bool IsBusy => isScanRunning || isRecoveryRunning;
 
     public string StatusText
     {

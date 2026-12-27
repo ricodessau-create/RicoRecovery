@@ -13,6 +13,7 @@ public static class RecoveryPathBuilder
     {
         "CON", "PRN", "AUX", "NUL",
         "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³",
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
     };
 
@@ -51,7 +52,7 @@ public static class RecoveryPathBuilder
         }
 
         var dot = text.IndexOf('.');
-        var stem = dot < 0 ? text : text[..dot];
+        var stem = (dot < 0 ? text : text[..dot]).TrimEnd(' ');
 
         if (ReservedNames.Contains(stem))
         {
@@ -67,7 +68,14 @@ public static class RecoveryPathBuilder
                 extension = extension[..20];
             }
 
-            text = text[..(MaxSegmentLength - extension.Length)] + extension;
+            var keep = MaxSegmentLength - extension.Length;
+
+            if (char.IsHighSurrogate(text[keep - 1]))
+            {
+                keep--;
+            }
+
+            text = (text[..keep] + extension).TrimEnd('.', ' ');
         }
 
         return text;

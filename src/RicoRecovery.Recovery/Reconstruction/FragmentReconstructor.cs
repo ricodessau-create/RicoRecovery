@@ -68,9 +68,6 @@ public sealed class FragmentReconstructor
         var effective = options ?? ReconstructionOptions.Default;
         var metadataRuns = TrimRuns(entry.DataRuns, entry.Size);
 
-        // Prefer authoritative filesystem extents over guessing where a second fragment may be.
-        // This recovers files fragmented across any number of extents when the filesystem still
-        // provides the complete run map.
         if (metadataRuns.Sum(run => run.Length) == entry.Size)
         {
             using var logicalFile = new RunBlockSource(source, metadataRuns);
@@ -101,8 +98,6 @@ public sealed class FragmentReconstructor
             }
         }
 
-        // If deletion destroyed part of the allocation map (for example a freed FAT chain),
-        // fall back to the deliberately limited two-fragment heuristic.
         var first = entry.DataRuns[0];
         if (first.IsSparse)
         {
