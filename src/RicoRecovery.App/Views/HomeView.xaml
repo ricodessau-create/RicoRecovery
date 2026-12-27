@@ -14,10 +14,6 @@
                 <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" />
             </ContentControl>
 
-            <ContentControl Style="{StaticResource BannerInfo}" Margin="0,0,0,24">
-                <TextBlock TextWrapping="Wrap" Text="Hinweis zu SSDs: TRIM und Garbage Collection können gelöschte Daten bereits unwiederbringlich entfernt haben. Eine Wiederherstellung wird nie garantiert." />
-            </ContentControl>
-
             <TextBlock Text="Direkt starten" Style="{StaticResource SectionTitleText}" />
             <Grid Margin="0,0,0,24">
                 <Grid.ColumnDefinitions>

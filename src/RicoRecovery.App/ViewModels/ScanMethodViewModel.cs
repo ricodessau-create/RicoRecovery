@@ -39,7 +39,7 @@ public sealed class ScanMethodViewModel : PageViewModel
                 "Tiefenscan",
                 "Durchsucht den Datenträger sektorweise nach Dateisignaturen (JPG, PNG, PDF, MP4, ZIP und weitere). Für formatierte oder beschädigte Datenträger.",
                 "\uE721",
-                [new ChipViewModel("Dauer: Stunden", "Neutral"), new ChipViewModel("Dateinamen gehen meist verloren", "Warning")]),
+                [new ChipViewModel("Dauer: Stunden", "Neutral"), new ChipViewModel("Namen gehen oft verloren", "Warning")]),
             new MethodCardViewModel(
                 ScanMethod.PartitionAnalysis,
                 "Partitionsanalyse",

@@ -58,11 +58,17 @@
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
                         <DataGridTextColumn Header="Datei" Binding="{Binding Name, Mode=OneWay}" ElementStyle="{StaticResource CellText}" Width="2*" MinWidth="140" />
-                        <DataGridTextColumn Header="Pfad oder Fundstelle" Binding="{Binding Path, Mode=OneWay}" ElementStyle="{StaticResource CellText}" Width="3*" MinWidth="140" />
+                        <DataGridTextColumn Header="Pfad oder Fundstelle" Binding="{Binding Path, Mode=OneWay}" ElementStyle="{StaticResource CellText}" Width="2*" MinWidth="140" />
                         <DataGridTextColumn Header="Größe" Binding="{Binding SizeText, Mode=OneWay}" SortMemberPath="SizeBytes" Width="90" />
                         <DataGridTextColumn Header="Typ" Binding="{Binding TypeText, Mode=OneWay}" ElementStyle="{StaticResource CellText}" Width="70" />
                         <DataGridTextColumn Header="Status" Binding="{Binding StateText, Mode=OneWay}" ElementStyle="{StaticResource CellText}" Width="90" />
-                        <DataGridTextColumn Header="Chance" Binding="{Binding Condition, Mode=OneWay}" ElementStyle="{StaticResource CellText}" Width="2*" MinWidth="110" />
+                        <DataGridTextColumn Header="Chance" Binding="{Binding Condition, Mode=OneWay}" Width="2*" MinWidth="120">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+                                    <Setter Property="ToolTip" Value="{Binding Condition}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>

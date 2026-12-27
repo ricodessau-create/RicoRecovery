@@ -13,6 +13,7 @@
             </ContentControl>
         </StackPanel>
 
+        <Grid>
         <Border Style="{StaticResource Card}" Padding="32" Visibility="{Binding NoSessions, Converter={StaticResource BoolToVisibility}}">
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="&#xE9D9;" Style="{StaticResource IconText}" FontSize="40" Foreground="{StaticResource TertiaryTextBrush}" HorizontalAlignment="Center" />
@@ -107,6 +108,7 @@
                     </ListBox>
                 </Border>
             </DockPanel>
+        </Grid>
         </Grid>
     </DockPanel>
 </UserControl>
