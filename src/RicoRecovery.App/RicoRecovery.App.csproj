@@ -13,6 +13,9 @@
     <RootNamespace>RicoRecovery.App</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Assets\AppIcon.png" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\RicoRecovery.Core\RicoRecovery.Core.csproj" />
     <ProjectReference Include="..\RicoRecovery.Storage\RicoRecovery.Storage.csproj" />
     <ProjectReference Include="..\RicoRecovery.FileSystems\RicoRecovery.FileSystems.csproj" />

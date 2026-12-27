@@ -85,9 +85,7 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="36" Height="36" CornerRadius="9" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center">
-                            <TextBlock Text="&#xEDA2;" Style="{StaticResource IconText}" FontSize="20" Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" />
-                        </Border>
+                        <Image Source="/DataRescue;component/Assets/AppIcon.png" Width="42" Height="42" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
                         <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="DataRescue" FontSize="16" FontWeight="SemiBold" />
                             <TextBlock Text="by RicoDessau" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" />
@@ -123,7 +121,7 @@
                 </DockPanel>
             </Border>
 
-            <Border Grid.Column="1" Padding="32">
+            <Border Grid.Column="1" Padding="32" Background="{DynamicResource NebulaBrush}">
                 <ContentControl Content="{Binding CurrentPage}" IsTabStop="False" />
             </Border>
         </Grid>

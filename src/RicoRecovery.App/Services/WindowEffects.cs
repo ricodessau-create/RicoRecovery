@@ -20,8 +20,8 @@ internal static class WindowEffects
         }
 
         var dark = 1;
-        var caption = 0x001C1714;
-        var text = 0x00F6F2EE;
+        var caption = 0x00180B08;
+        var text = 0x00FFF6F4;
 
         _ = DwmSetWindowAttribute(handle, UseImmersiveDarkMode, ref dark, sizeof(int));
         _ = DwmSetWindowAttribute(handle, CaptionColor, ref caption, sizeof(int));

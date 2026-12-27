@@ -30,7 +30,14 @@ public sealed class SectorMap : FrameworkElement
             return;
         }
 
-        var read = Lookup("AccentBrush", Brushes.CornflowerBlue);
+        var read = new LinearGradientBrush(
+            Color.FromRgb(0xA8, 0x55, 0xF7),
+            Color.FromRgb(0x45, 0xE1, 0xFF),
+            new Point(0, 0),
+            new Point(ActualWidth, 0))
+        {
+            MappingMode = BrushMappingMode.Absolute
+        };
         var head = Lookup("PrimaryTextBrush", Brushes.White);
         var unread = Lookup("TrackBrush", Brushes.DimGray);
         var total = columns * rows;
