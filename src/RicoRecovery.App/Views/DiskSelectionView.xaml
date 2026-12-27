@@ -65,17 +65,15 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <DockPanel Margin="0,0,0,20">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-                <Button Style="{StaticResource SecondaryButton}" Command="{Binding RefreshCommand}" Content="Aktualisieren" />
-                <Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding CreateImageCommand}" Content="Abbild erstellen …" />
-                <Button Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Command="{Binding OpenImageCommand}" Content="Abbilddatei öffnen …" />
-            </StackPanel>
-            <StackPanel>
-                <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitleText}" />
-                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource PageSubtitleText}" />
-            </StackPanel>
-        </DockPanel>
+        <StackPanel Margin="0,0,0,20">
+            <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitleText}" />
+            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource PageSubtitleText}" />
+            <WrapPanel Margin="0,12,0,0">
+                <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding RefreshCommand}" Content="Aktualisieren" />
+                <Button Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Command="{Binding CreateImageCommand}" Content="Abbild erstellen …" />
+                <Button Style="{StaticResource SecondaryButton}" Command="{Binding OpenImageCommand}" Content="Abbilddatei öffnen …" />
+            </WrapPanel>
+        </StackPanel>
 
         <StackPanel Grid.Row="1">
             <ContentControl Style="{StaticResource BannerDanger}" Margin="0,0,0,12" Visibility="{Binding ErrorText, Converter={StaticResource NullToVisibility}}">
@@ -93,7 +91,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="24" />
-                <ColumnDefinition Width="420" />
+                <ColumnDefinition Width="360" />
             </Grid.ColumnDefinitions>
 
             <Grid>

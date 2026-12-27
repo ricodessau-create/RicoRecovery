@@ -1,34 +1,51 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#07111F" />
-    <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#0E1D30" />
-    <SolidColorBrush x:Key="RaisedBrush" Color="#142943" />
-    <SolidColorBrush x:Key="HoverBrush" Color="#1A3554" />
-    <SolidColorBrush x:Key="TableHeaderBrush" Color="#102239" />
-    <SolidColorBrush x:Key="CanvasBrush" Color="#050C16" />
-    <SolidColorBrush x:Key="SelectionBrush" Color="#3038BDF8" />
-    <SolidColorBrush x:Key="LineBrush" Color="#203A56" />
-    <SolidColorBrush x:Key="LineStrongBrush" Color="#315371" />
-    <SolidColorBrush x:Key="TrackBrush" Color="#1A3554" />
-    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F3F8FF" />
-    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#A8BED3" />
-    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#7189A2" />
-    <SolidColorBrush x:Key="DisabledTextBrush" Color="#52677D" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#08B9F5" />
-    <SolidColorBrush x:Key="AccentHoverBrush" Color="#55D5FF" />
-    <SolidColorBrush x:Key="AccentPressedBrush" Color="#078FC4" />
-    <SolidColorBrush x:Key="FocusBrush" Color="#75DFFF" />
-    <SolidColorBrush x:Key="StatusVeryGoodBrush" Color="#39D69B" />
-    <SolidColorBrush x:Key="StatusLimitedBrush" Color="#E9B44C" />
-    <SolidColorBrush x:Key="StatusUncertainBrush" Color="#F49B55" />
-    <SolidColorBrush x:Key="StatusDamagedBrush" Color="#FF626D" />
-    <SolidColorBrush x:Key="StatusNoneBrush" Color="#7189A2" />
-    <SolidColorBrush x:Key="ChipSuccessBackground" Color="#2939D69B" />
-    <SolidColorBrush x:Key="ChipInfoBackground" Color="#2908B9F5" />
-    <SolidColorBrush x:Key="ChipWarningBackground" Color="#29E9B44C" />
-    <SolidColorBrush x:Key="ChipDangerBackground" Color="#29FF626D" />
-    <SolidColorBrush x:Key="InfoBannerBackground" Color="#142E49" />
-    <SolidColorBrush x:Key="WarningBannerBackground" Color="#3A2D16" />
-    <SolidColorBrush x:Key="DangerBannerBackground" Color="#3B1A28" />
-    <SolidColorBrush x:Key="SuccessBannerBackground" Color="#123A32" />
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#080B18" />
+    <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#101528" />
+    <SolidColorBrush x:Key="RaisedBrush" Color="#151D35" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#1D2745" />
+    <SolidColorBrush x:Key="TableHeaderBrush" Color="#12182E" />
+    <SolidColorBrush x:Key="CanvasBrush" Color="#060814" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#40755CE6" />
+    <SolidColorBrush x:Key="LineBrush" Color="#222B4A" />
+    <SolidColorBrush x:Key="LineStrongBrush" Color="#384572" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#1C2440" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F4F6FF" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#A9B2CF" />
+    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#818BA9" />
+    <SolidColorBrush x:Key="DisabledTextBrush" Color="#565F7E" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#39A9FF" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#45E1FF" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#2B86D9" />
+    <SolidColorBrush x:Key="FocusBrush" Color="#8FEBFF" />
+    <SolidColorBrush x:Key="StatusVeryGoodBrush" Color="#4CCB9B" />
+    <SolidColorBrush x:Key="StatusLimitedBrush" Color="#E8B45A" />
+    <SolidColorBrush x:Key="StatusUncertainBrush" Color="#EE9461" />
+    <SolidColorBrush x:Key="StatusDamagedBrush" Color="#F26D72" />
+    <SolidColorBrush x:Key="StatusNoneBrush" Color="#8893A2" />
+    <SolidColorBrush x:Key="ChipSuccessBackground" Color="#264CCB9B" />
+    <SolidColorBrush x:Key="ChipInfoBackground" Color="#265B8CFF" />
+    <SolidColorBrush x:Key="ChipWarningBackground" Color="#26E8B45A" />
+    <SolidColorBrush x:Key="ChipDangerBackground" Color="#26F26D72" />
+    <SolidColorBrush x:Key="InfoBannerBackground" Color="#141C3A" />
+    <SolidColorBrush x:Key="WarningBannerBackground" Color="#2C2619" />
+    <SolidColorBrush x:Key="DangerBannerBackground" Color="#2F1D22" />
+    <SolidColorBrush x:Key="SuccessBannerBackground" Color="#172B27" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#0A1022" />
+    <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#7548D9" Offset="0" />
+        <GradientStop Color="#2F6FD6" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="AccentGradientHoverBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#8A5CF0" Offset="0" />
+        <GradientStop Color="#2F80E8" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="AccentGradientPressedBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#6039B8" Offset="0" />
+        <GradientStop Color="#2759AD" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="NebulaBrush" Center="0.75,0.1" GradientOrigin="0.75,0.1" RadiusX="0.8" RadiusY="0.7">
+        <GradientStop Color="#2634307D" Offset="0" />
+        <GradientStop Color="#0034307D" Offset="1" />
+    </RadialGradientBrush>
 </ResourceDictionary>

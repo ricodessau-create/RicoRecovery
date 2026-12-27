@@ -1,14 +1,11 @@
 using System.IO;
 using System.Collections.ObjectModel;
-using System.Windows;
 using System.Windows.Input;
-using Microsoft.Win32;
 using RicoRecovery.App.Mvvm;
 using RicoRecovery.App.Services;
 using RicoRecovery.Core.Formatting;
 using RicoRecovery.Core.Models;
 using RicoRecovery.Core.Safety;
-using RicoRecovery.Recovery.Imaging;
 using RicoRecovery.Storage;
 using RicoRecovery.Storage.Partitioning;
 
@@ -37,7 +34,7 @@ public sealed class DiskSelectionViewModel : PageViewModel
 
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
         OpenImageCommand = new RelayCommand(OpenImage);
-        CreateImageCommand = new AsyncRelayCommand(CreateImageAsync, () => selectedSource?.Source.Disk is not null);
+        CreateImageCommand = new RelayCommand(CreateImage, () => selectedSource?.Source.Disk is not null);
         ContinueCommand = new RelayCommand(Continue, ComputeCanContinue);
         RestartAsAdministratorCommand = new RelayCommand(RestartAsAdministrator);
     }
@@ -146,7 +143,7 @@ public sealed class DiskSelectionViewModel : PageViewModel
 
             SelectedSource = Sources.FirstOrDefault(item => item.Source.Key == previousKey);
         }
-        catch (Exception exception) when (exception is PlatformNotSupportedException or IOException or UnauthorizedAccessException)
+        catch (Exception exception)
         {
             ErrorText = "Die Datenträger konnten nicht ermittelt werden: " + exception.Message;
         }
@@ -156,157 +153,27 @@ public sealed class DiskSelectionViewModel : PageViewModel
         }
     }
 
-    private async Task CreateImageAsync()
+    private void CreateImage()
     {
-        var sourceToImage = selectedSource?.Source;
-        if (sourceToImage?.Disk is not { } disk)
+        if (selectedSource?.Source is not { Disk: not null } source)
         {
             ErrorText = "Wähle zuerst einen physischen Datenträger aus.";
             return;
         }
 
-        var safeName = string.IsNullOrWhiteSpace(disk.Model) ? $"Datentraeger-{disk.Index}" : disk.Model;
-        foreach (var invalid in Path.GetInvalidFileNameChars())
-        {
-            safeName = safeName.Replace(invalid, '-');
-        }
-
-        var dialog = new SaveFileDialog
-        {
-            Title = "Datenträgerabbild speichern",
-            Filter = "Raw-Abbild (*.img)|*.img",
-            DefaultExt = ".img",
-            AddExtension = true,
-            OverwritePrompt = true,
-            FileName = safeName + ".img"
-        };
-
-        if (dialog.ShowDialog() != true)
-        {
-            return;
-        }
-
-        var destinationDirectory = Path.GetDirectoryName(Path.GetFullPath(dialog.FileName))!;
-        try
-        {
-            EnsureNoReparsePoints(destinationDirectory);
-        }
-        catch (IOException exception)
-        {
-            ErrorText = exception.Message;
-            return;
-        }
-
-        var safety = services.Safety.EvaluateDestination(
-            destinationDirectory,
-            [disk.Index],
-            null,
-            disk.SizeBytes);
-
-        if (!safety.CanProceed(new HashSet<string>(StringComparer.OrdinalIgnoreCase)))
-        {
-            ErrorText = string.Join(" ", safety.Findings
-                .Where(finding => finding.Severity == SafetySeverity.Block
-                    || (finding.RequiresAcknowledgement && finding.Severity == SafetySeverity.Warning))
-                .Select(finding => finding.Message));
-            return;
-        }
-
-        var confirmation = MessageBox.Show(
-            $"Es wird ein vollständiges Abbild von {disk.Model} ({SizeFormatter.Format(disk.SizeBytes)}) erstellt.\n\nZiel: {dialog.FileName}\n\nDas Ziel muss auf einem anderen physischen Datenträger liegen. Der Quelldatenträger wird ausschließlich gelesen. Fortfahren?",
-            "Datenträgerabbild erstellen",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-
-        if (confirmation != MessageBoxResult.Yes)
-        {
-            return;
-        }
-
-        IsLoading = true;
-        ErrorText = null;
-        state.StatusText = "Datenträgerabbild wird vorbereitet …";
-
-        try
-        {
-            using var source = await sourceToImage.OpenAsync(CancellationToken.None).ConfigureAwait(true);
-            var progress = new Progress<ScanProgress>(value =>
-                state.StatusText = $"Datenträgerabbild: {value.Fraction:P0}");
-
-            var result = await new ImageCreator().CreateAsync(
-                source,
-                dialog.FileName,
-                ImageCreationOptions.Default with { AllowOverwrite = true },
-                progress: progress,
-                cancellationToken: CancellationToken.None).ConfigureAwait(true);
-
-            var summary = $"Abbild erstellt: {SizeFormatter.Format(result.BytesCopied)} gelesen, {SizeFormatter.Format(result.BytesSkipped)} nicht lesbar.";
-            if (result.BadRanges.Count > 0)
-            {
-                summary += $" {result.BadRanges.Count} fehlerhafte Bereiche wurden protokolliert. Die nicht lesbaren Sektoren sind im Abbild mit Nullen gefüllt.";
-            }
-
-            state.StatusText = "Abbilderstellung abgeschlossen";
-            MessageBox.Show(summary, "DataRescue – Abbild fertig", MessageBoxButton.OK,
-                result.BadRanges.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
-        {
-            ErrorText = "Die Abbilderstellung ist fehlgeschlagen: " + exception.Message;
-            state.StatusText = "Abbilderstellung fehlgeschlagen";
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
-
-    private static void EnsureNoReparsePoints(string path)
-    {
-        var fullPath = Path.GetFullPath(path);
-        var root = Path.GetPathRoot(fullPath);
-        if (string.IsNullOrEmpty(root))
-        {
-            throw new IOException("Der Speicherpfad besitzt kein gültiges Stammverzeichnis.");
-        }
-
-        var current = root;
-        foreach (var segment in fullPath[root.Length..].Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries))
-        {
-            current = Path.Combine(current, segment);
-            if (Directory.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-            {
-                throw new IOException($"Der Speicherpfad enthält einen symbolischen Link oder eine Verzeichnis-Verknüpfung: {current}");
-            }
-        }
+        state.Source = source;
+        state.Navigate(PageId.Images);
     }
 
     private void OpenImage()
     {
-        var dialog = new OpenFileDialog
-        {
-            Title = "Abbilddatei öffnen",
-            Filter = "Abbilddateien (*.img;*.dd;*.raw;*.bin;*.iso)|*.img;*.dd;*.raw;*.bin;*.iso|Alle Dateien (*.*)|*.*",
-            CheckFileExists = true
-        };
+        var source = ImagePicker.Pick(out var error);
+        ErrorText = error;
 
-        if (dialog.ShowDialog() != true)
+        if (source is null)
         {
             return;
         }
-
-        var source = ScanSource.FromImage(dialog.FileName);
-
-        if (source.Length <= 0)
-        {
-            ErrorText = "Die Abbilddatei ist leer.";
-
-            return;
-        }
-
-        ErrorText = null;
 
         var existing = Sources.FirstOrDefault(item => item.Source.Key == source.Key);
 
@@ -406,7 +273,7 @@ public sealed class DiskSelectionViewModel : PageViewModel
                 PartitionNote += " · Achtung: BitLocker-verschlüsselte Partitionen sind ohne Entsperren oder Wiederherstellungsschlüssel nicht lesbar. Ein Scan findet darin keine verwertbaren Dateien.";
             }
         }
-        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        catch (Exception exception)
         {
             if (version == detailVersion)
             {

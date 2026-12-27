@@ -44,7 +44,7 @@ public sealed class ImagesViewModel : PageViewModel
         ChooseDestinationCommand = new RelayCommand(ChooseDestination, () => !isRunning);
         StartCommand = new AsyncRelayCommand(StartAsync, CanStart);
         CancelCommand = new RelayCommand(() => cancellation?.Cancel(), () => isRunning);
-        RetryBadRangesCommand = new AsyncRelayCommand(RetryBadRangesAsync, () => !isRunning && lastImagePath is not null && lastBadRangeCount > 0 && state.Source?.Disk is not null);
+        RetryBadRangesCommand = new AsyncRelayCommand(RetryBadRangesAsync, () => !isRunning && !state.IsBusy && lastImagePath is not null && lastBadRangeCount > 0 && state.Source?.Disk is not null);
         OpenAsSourceCommand = new RelayCommand(OpenAsSource, () => !isRunning && lastImagePath is not null && File.Exists(lastImagePath));
         OpenImageFileCommand = new RelayCommand(OpenImageFile, () => !isRunning);
         state.PropertyChanged += OnStateChanged;
@@ -197,7 +197,7 @@ public sealed class ImagesViewModel : PageViewModel
     }
 
     private bool CanStart() =>
-        !isRunning && HasDestination && state.Source?.Disk is not null && services.Topology.IsAdministrator;
+        !isRunning && !state.IsBusy && HasDestination && state.Source?.Disk is not null && services.Topology.IsAdministrator;
 
     private ImageCreationOptions BuildOptions()
     {
@@ -266,7 +266,7 @@ public sealed class ImagesViewModel : PageViewModel
 
         var workPath = ImageCreator.WorkingPath(target);
         var previous = await ImageStateStore.LoadAsync(workPath).ConfigureAwait(true);
-        var resumable = previous is { Completed: false } && File.Exists(workPath);
+        var resumable = previous is { Completed: false } && previous.SourceLength == disk.SizeBytes && File.Exists(workPath);
         var overwrite = false;
 
         if (File.Exists(target))
@@ -298,8 +298,9 @@ public sealed class ImagesViewModel : PageViewModel
         }
 
         BeginRun("Abbild wird erstellt …");
-        lastImagePath = target;
-        lastBadRangeCount = previous?.BadRanges.Count ?? 0;
+        lastImagePath = null;
+        lastBadRangeCount = 0;
+        var copied = false;
         cancellation = new CancellationTokenSource();
         var token = cancellation.Token;
 
@@ -307,7 +308,10 @@ public sealed class ImagesViewModel : PageViewModel
         {
             using var source = await sourceInfo.OpenAsync(token).ConfigureAwait(true);
             var progress = new Progress<ScanProgress>(OnProgress);
-            var result = await new ImageCreator().CreateAsync(source, target, BuildOptions() with { AllowOverwrite = overwrite }, progress, token).ConfigureAwait(true);
+            var options = BuildOptions() with { AllowOverwrite = overwrite };
+            var result = await Task.Run(() => new ImageCreator().CreateAsync(source, target, options, progress, token), token).ConfigureAwait(true);
+            copied = result.Completed;
+            lastImagePath = target;
 
             lastBadRangeCount = result.BadRanges.Count;
 
@@ -338,7 +342,7 @@ public sealed class ImagesViewModel : PageViewModel
                 IsIndeterminate = true;
 
                 using var image = await ImageOpener.OpenAsync(target, token).ConfigureAwait(true);
-                var comparison = await ImageVerifier.CompareAsync(source, image, result.BadRanges, token).ConfigureAwait(true);
+                var comparison = await Task.Run(() => ImageVerifier.CompareAsync(source, image, result.BadRanges, token), token).ConfigureAwait(true);
 
                 if (comparison.Identical)
                 {
@@ -359,11 +363,13 @@ public sealed class ImagesViewModel : PageViewModel
         catch (OperationCanceledException)
         {
             PhaseText = "Abgebrochen";
-            ResultText = "Die Abbilderstellung wurde abgebrochen. Der Fortschritt ist gespeichert; mit „Starten“ und demselben Ziel geht es an der Stelle weiter.";
+            ResultText = copied
+                ? "Das Abbild ist vollständig geschrieben. Nur der Vergleich mit der Quelle wurde abgebrochen."
+                : "Die Abbilderstellung wurde abgebrochen. Der Fortschritt ist gespeichert; mit „Starten“ und demselben Ziel geht es an der Stelle weiter.";
             ResultHasWarning = true;
             state.StatusText = "Abbilderstellung abgebrochen";
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
+        catch (Exception exception)
         {
             ErrorText = "Die Abbilderstellung ist fehlgeschlagen: " + exception.Message;
             PhaseText = "Fehlgeschlagen";
@@ -390,7 +396,9 @@ public sealed class ImagesViewModel : PageViewModel
         try
         {
             using var source = await sourceInfo.OpenAsync(token).ConfigureAwait(true);
-            var result = await new ImageCreator().RetryBadRangesAsync(source, lastImagePath, BuildOptions(), token).ConfigureAwait(true);
+            var imagePath = lastImagePath;
+            var options = BuildOptions();
+            var result = await Task.Run(() => new ImageCreator().RetryBadRangesAsync(source, imagePath, options, token), token).ConfigureAwait(true);
 
             lastBadRangeCount = result.BadRanges.Count;
             ResultHasWarning = result.BytesSkipped > 0;
@@ -403,7 +411,7 @@ public sealed class ImagesViewModel : PageViewModel
         {
             PhaseText = "Abgebrochen";
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
+        catch (Exception exception)
         {
             ErrorText = "Der erneute Leseversuch ist fehlgeschlagen: " + exception.Message;
             PhaseText = "Fehlgeschlagen";
@@ -427,24 +435,11 @@ public sealed class ImagesViewModel : PageViewModel
 
     private void OpenImageFile()
     {
-        var dialog = new OpenFileDialog
+        var source = ImagePicker.Pick(out var error);
+        ErrorText = error;
+
+        if (source is null)
         {
-            Title = "Abbilddatei öffnen",
-            Filter = "Abbilddateien (*.img;*.dd;*.raw;*.bin;*.iso)|*.img;*.dd;*.raw;*.bin;*.iso|Alle Dateien (*.*)|*.*",
-            CheckFileExists = true
-        };
-
-        if (dialog.ShowDialog() != true)
-        {
-            return;
-        }
-
-        var source = ScanSource.FromImage(dialog.FileName);
-
-        if (source.Length <= 0)
-        {
-            ErrorText = "Die Abbilddatei ist leer.";
-
             return;
         }
 
@@ -497,7 +492,7 @@ public sealed class ImagesViewModel : PageViewModel
         {
             var remaining = TimeSpan.FromSeconds((value.TotalBytes - value.BytesProcessed) / speed);
 
-            text += $" · {SizeFormatter.Format((long)speed)}/s · noch ca. {remaining:hh\\:mm\\:ss}";
+            text += $" · {SizeFormatter.Format((long)speed)}/s · noch ca. {(int)remaining.TotalHours:00}:{remaining.Minutes:00}:{remaining.Seconds:00}";
         }
 
         DetailText = text;

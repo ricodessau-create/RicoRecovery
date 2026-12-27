@@ -96,7 +96,8 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
         IBlockSource source,
         IReadOnlyList<StoredCarvedFile> files,
         RecoveryOptions options,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<ScanProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(files);
@@ -121,10 +122,12 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
         var results = new List<RecoveryFileResult>();
         var seenHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long written = 0;
+        var tracker = new ScanProgressTracker(totalBytes);
 
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(tracker.Snapshot());
             var sourceName = $"[Tiefenscan] Offset 0x{file.Offset:X}";
             if (file.Length <= 0 || file.Offset < 0 || file.Offset > source.Length - file.Length)
             {
@@ -150,6 +153,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
             {
                 using var hash = options.ComputeHash ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
                 long copied = 0;
+                long unreadable = 0;
                 var buffer = new byte[1 << 20];
                 await using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                     buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan))
@@ -158,12 +162,15 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         var requested = (int)Math.Min(buffer.Length, file.Length - copied);
-                        var read = await source.ReadAsync(file.Offset + copied, buffer.AsMemory(0, requested), cancellationToken).ConfigureAwait(false);
+                        var (read, lost) = await ReadTolerantAsync(source, file.Offset + copied, buffer.AsMemory(0, requested), cancellationToken).ConfigureAwait(false);
+                        unreadable += lost;
                         if (read <= 0)
                             throw new EndOfStreamException("Der Quelldatenträger lieferte nicht mehr alle Bytes des Signaturfunds.");
                         await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                         hash?.AppendData(buffer, 0, read);
                         copied += read;
+                        tracker.Advance(read);
+                        progress?.Report(tracker.Snapshot());
                     }
                     await output.FlushAsync(cancellationToken).ConfigureAwait(false);
                 }
@@ -183,8 +190,11 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
                     continue;
                 }
                 File.Move(partial, target, false);
-                results.Add(new RecoveryFileResult(sourceName, target, RecoveryOutcome.Recovered, copied, 0, hashText,
-                    $"Signaturfund ({file.Integrity}) als Rohdaten wiederhergestellt."));
+                results.Add(new RecoveryFileResult(sourceName, target,
+                    unreadable == 0 ? RecoveryOutcome.Recovered : RecoveryOutcome.RecoveredWithErrors, copied, unreadable, hashText,
+                    unreadable == 0
+                        ? $"Signaturfund ({file.Integrity}) als Rohdaten wiederhergestellt."
+                        : $"Signaturfund ({file.Integrity}) wiederhergestellt, {unreadable} Bytes waren nicht lesbar und sind mit Nullen gefüllt."));
                 written += copied;
             }
             catch (OperationCanceledException)
@@ -192,7 +202,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
                 TryDelete(partial);
                 throw;
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception)
             {
                 TryDelete(partial);
                 results.Add(new RecoveryFileResult(sourceName, null, RecoveryOutcome.Failed, 0, 0, null,
@@ -200,10 +210,56 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
             }
         }
 
-        var recovered = results.Count(result => result.Outcome == RecoveryOutcome.Recovered);
+        var recovered = results.Count(result => result.Outcome is RecoveryOutcome.Recovered or RecoveryOutcome.RecoveredWithErrors);
         var failed = results.Count(result => result.Outcome == RecoveryOutcome.Failed);
         var skipped = results.Count(result => result.Outcome is RecoveryOutcome.SkippedDuplicate or RecoveryOutcome.SkippedExcluded);
         return new RecoveryReport(results, written, recovered, failed, skipped);
+    }
+
+    private static async Task<(int Read, int Unreadable)> ReadTolerantAsync(
+        IBlockSource source,
+        long offset,
+        Memory<byte> buffer,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await source.ReadAsync(offset, buffer, cancellationToken).ConfigureAwait(false), 0);
+        }
+        catch (IOException)
+        {
+            var lost = 0;
+            var sectorSize = Math.Max(512, source.SectorSize);
+
+            for (var position = 0; position < buffer.Length; position += sectorSize)
+            {
+                var sector = buffer.Slice(position, Math.Min(sectorSize, buffer.Length - position));
+
+                try
+                {
+                    var total = 0;
+
+                    while (total < sector.Length)
+                    {
+                        var read = await source.ReadAsync(offset + position + total, sector[total..], cancellationToken).ConfigureAwait(false);
+
+                        if (read <= 0)
+                        {
+                            throw new EndOfStreamException();
+                        }
+
+                        total += read;
+                    }
+                }
+                catch (IOException)
+                {
+                    sector.Span.Clear();
+                    lost += sector.Length;
+                }
+            }
+
+            return (buffer.Length, lost);
+        }
     }
 
     private static string? ExclusionReason(RecoveryItem item, RecoveryOptions options) => item.Assessment.Status switch
@@ -328,7 +384,7 @@ public sealed class RecoveryWriter(SafetyAdvisor advisor, IScanLogger? logger = 
 
             throw;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception)
         {
             TryDelete(partial);
 

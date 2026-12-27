@@ -10,13 +10,14 @@ public sealed class NavigationItemViewModel : ObservableObject
     private bool isSelected;
     private string badge = string.Empty;
 
-    public NavigationItemViewModel(PageId page, string title, string glyph, bool isEnabled, string? disabledHint = null)
+    public NavigationItemViewModel(PageId page, string title, string glyph, bool isEnabled, string? disabledHint = null, string? step = null)
     {
         Page = page;
         Title = title;
         Glyph = glyph;
         this.isEnabled = isEnabled;
         hint = disabledHint;
+        Step = step;
     }
 
     public PageId Page { get; }
@@ -24,6 +25,12 @@ public sealed class NavigationItemViewModel : ObservableObject
     public string Title { get; }
 
     public string Glyph { get; }
+
+    public string? Step { get; }
+
+    public bool HasStep => Step is not null;
+
+    public bool HasNoStep => Step is null;
 
     public string? DisabledHint => isEnabled ? null : hint;
 
@@ -58,12 +65,4 @@ public sealed class NavigationItemViewModel : ObservableObject
     }
 
     public bool HasBadge => badge.Length > 0;
-
-    public void SetHint(string? message)
-    {
-        if (message is not null)
-        {
-            OnPropertyChanged(nameof(DisabledHint));
-        }
-    }
 }
