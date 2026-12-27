@@ -47,6 +47,7 @@ public sealed class PageRenderTests
     {
         var root = Path.Combine(Path.GetTempPath(), "datarescue-ui-" + Guid.NewGuid().ToString("N"));
         var shots = Environment.GetEnvironmentVariable("UI_SHOTS") ?? Path.Combine(root, "shots");
+        Directory.CreateDirectory(root);
         Directory.CreateDirectory(shots);
 
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };

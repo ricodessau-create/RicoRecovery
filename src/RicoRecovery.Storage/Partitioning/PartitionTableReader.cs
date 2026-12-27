@@ -39,7 +39,7 @@ public static class PartitionTableReader
         if (sector is null)
         {
             warnings.Add("Der erste Sektor konnte nicht gelesen werden.");
-            return new PartitionTableInfo(PartitionScheme.None, [], warnings, false);
+            sector = new byte[Math.Max(512, source.SectorSize)];
         }
 
         var hasSignature = BinaryPrimitives.ReadUInt16LittleEndian(sector.AsSpan(510)) == MbrSignature;
@@ -353,9 +353,17 @@ public static class PartitionTableReader
         }
 
         var buffer = new byte[length];
-        var read = await source.ReadAsync(offset, buffer, cancellationToken).ConfigureAwait(false);
 
-        return read == length ? buffer : null;
+        try
+        {
+            var read = await source.ReadAsync(offset, buffer, cancellationToken).ConfigureAwait(false);
+
+            return read == length ? buffer : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     private readonly record struct MbrEntry(bool Active, byte Type, uint StartLba, uint SectorCount);
