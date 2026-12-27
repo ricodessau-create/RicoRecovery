@@ -131,4 +131,15 @@ public sealed partial class XamlResourceTests
 
         Assert.True(missing.Count == 0, "Seiten ohne DataTemplate: " + string.Join(", ", missing));
     }
+
+    [Fact]
+    public void EveryViewLoadsItsXaml()
+    {
+        var missing = Directory.GetFiles(Path.Combine(AppDirectory(), "Views"), "*.xaml")
+            .Where(view => !File.Exists(view + ".cs") || !File.ReadAllText(view + ".cs").Contains("InitializeComponent", StringComparison.Ordinal))
+            .Select(view => Path.GetFileName(view))
+            .ToList();
+
+        Assert.True(missing.Count == 0, "Ansichten ohne InitializeComponent: " + string.Join(", ", missing));
+    }
 }

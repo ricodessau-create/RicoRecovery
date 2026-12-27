@@ -100,9 +100,8 @@ public sealed class PageRenderTests
                 Settle();
             }
 
-            var dump = new System.Text.StringBuilder($"== {page} current={viewModel.CurrentPage.GetType().Name}\n");
-            Dump((DependencyObject)window.Content, 0, dump);
-            File.AppendAllText(Path.Combine(shots, "tree.txt"), dump.ToString());
+            Assert.True(HasText((DependencyObject)window.Content, viewModel.CurrentPage), $"Die Seite {page} zeigt keinen Inhalt.");
+
             Save(window, Path.Combine(shots, $"{(int)page:00}-{page}.png"));
         }
 
@@ -122,19 +121,20 @@ public sealed class PageRenderTests
         Assert.True(errors.Messages.Count == 0, string.Join(Environment.NewLine, errors.Messages));
     }
 
-    private static void Dump(DependencyObject node, int depth, System.Text.StringBuilder text)
+    private static bool HasText(DependencyObject node, object page)
     {
-        if (node is UserControl or ContentControl or ScrollViewer or DockPanel)
+        if (node is ContentControl { Content: var content } control && ReferenceEquals(content, page))
         {
-            var element = (FrameworkElement)node;
-            text.AppendLine($"{new string(' ', depth)}{node.GetType().Name} {element.ActualWidth:0}x{element.ActualHeight:0} {element.Visibility} {element.Opacity}");
+            return Contains<TextBlock>(control);
         }
 
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(node); index++)
-        {
-            Dump(VisualTreeHelper.GetChild(node, index), depth + 1, text);
-        }
+        return Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(node))
+            .Any(index => HasText(VisualTreeHelper.GetChild(node, index), page));
     }
+
+    private static bool Contains<T>(DependencyObject node) =>
+        node is T || Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(node))
+            .Any(index => Contains<T>(VisualTreeHelper.GetChild(node, index)));
 
     private static void Settle()
     {
