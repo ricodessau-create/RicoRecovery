@@ -84,8 +84,6 @@ public sealed class WindowsDiskTopology : IDiskTopology
             return false;
         }
 
-        // Destination folders may not exist yet. Resolve the closest existing parent so
-        // mounted volumes such as C:\RecoveryTarget\ are not mistaken for C:\.
         while (!File.Exists(candidate) && !Directory.Exists(candidate))
         {
             var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(candidate));

@@ -17,7 +17,7 @@ internal sealed class NtfsMft
         this.parser = parser;
         map = new RunMap(runs);
         RecordSize = recordSize;
-        RecordCount = realSize / recordSize;
+        RecordCount = Math.Min(realSize, Math.Min(map.Length, source.Length)) / recordSize;
     }
 
     public int RecordSize { get; }

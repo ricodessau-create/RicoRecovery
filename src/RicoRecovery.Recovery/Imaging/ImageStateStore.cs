@@ -54,4 +54,18 @@ public static class ImageStateStore
 
         File.Move(temporary, path, true);
     }
+
+    public static void Delete(string imagePath)
+    {
+        var path = StatePath(imagePath);
+
+        try
+        {
+            File.Delete(path);
+            File.Delete(path + ".tmp");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
 }

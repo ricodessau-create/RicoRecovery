@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -23,8 +24,13 @@ public partial class App : Application
 
         try
         {
-            services.Sessions.MarkInterrupted();
-            services.Sessions.PurgeOlderThan(DateTimeOffset.UtcNow.AddDays(-services.Settings.SessionRetentionDays));
+            using var current = Process.GetCurrentProcess();
+
+            if (Process.GetProcessesByName(current.ProcessName).Length == 1)
+            {
+                services.Sessions.MarkInterrupted();
+                services.Sessions.PurgeOlderThan(DateTimeOffset.UtcNow.AddDays(-services.Settings.SessionRetentionDays));
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

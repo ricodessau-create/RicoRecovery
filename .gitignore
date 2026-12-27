@@ -10,3 +10,4 @@ artifacts/
 publish/
 *.img
 *.dd
+installer-out/

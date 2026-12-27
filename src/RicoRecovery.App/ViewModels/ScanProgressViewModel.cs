@@ -57,7 +57,7 @@ public sealed class ScanProgressViewModel : PageViewModel
         timer.Tick += async (_, _) => await TickAsync().ConfigureAwait(true);
 
         CancelCommand = new RelayCommand(() => cancellation?.Cancel(), () => isRunning);
-        ResumeCommand = new RelayCommand(() => _ = ResumeLastAsync(), () => canResume && !isRunning);
+        ResumeCommand = new RelayCommand(() => _ = ResumeLastAsync(), () => canResume && !isRunning && !state.IsBusy);
         NewScanCommand = new RelayCommand(() => state.Navigate(PageId.DiskSelection), () => !isRunning);
     }
 
@@ -248,17 +248,19 @@ public sealed class ScanProgressViewModel : PageViewModel
         try
         {
             block = await source.OpenAsync(cancellation.Token).ConfigureAwait(true);
-            result = await operation(block, progress, cancellation.Token).ConfigureAwait(true);
+            var reader = block;
+            var token = cancellation.Token;
+            result = await Task.Run(() => operation(reader, progress, token), CancellationToken.None).ConfigureAwait(true);
         }
-        catch (UnauthorizedAccessException exception)
+        catch (OperationCanceledException)
         {
-            ErrorText = exception.Message;
+            ErrorText = "Der Scan wurde vor dem Start abgebrochen.";
         }
         catch (IOException exception)
         {
             ErrorText = "Der Datenträger konnte nicht gelesen werden: " + exception.Message;
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception)
         {
             ErrorText = exception.Message;
         }
@@ -298,6 +300,9 @@ public sealed class ScanProgressViewModel : PageViewModel
         lastSession = null;
         hasBaseline = false;
         Log.Clear();
+        state.SelectedEntry = null;
+        state.SelectedEntries = Array.Empty<FileSystemEntry>();
+        state.SelectedCarvedFiles = Array.Empty<StoredCarvedFile>();
         ErrorText = null;
         CanResume = false;
         Percent = 0;
@@ -468,7 +473,16 @@ public sealed class ScanProgressViewModel : PageViewModel
 
             foreach (var line in lines)
             {
-                var entry = JsonSerializer.Deserialize<ScanLogEntry>(line);
+                ScanLogEntry? entry;
+
+                try
+                {
+                    entry = JsonSerializer.Deserialize<ScanLogEntry>(line);
+                }
+                catch (JsonException)
+                {
+                    continue;
+                }
 
                 if (entry is not null)
                 {
@@ -476,7 +490,7 @@ public sealed class ScanProgressViewModel : PageViewModel
                 }
             }
         }
-        catch (Exception exception) when (exception is IOException or JsonException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
     }

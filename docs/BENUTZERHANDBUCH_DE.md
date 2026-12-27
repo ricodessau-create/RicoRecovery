@@ -3,7 +3,7 @@
 ## Vor dem Start
 
 1. Lade das Windows-x64-Paket von der offiziellen RicoRecovery-Projektseite herunter und entpacke es vollständig.
-2. Starte `DataRescue.exe`. Für direkten Zugriff auf physische Datenträger sind Administratorrechte erforderlich.
+2. Starte `DataRescue.exe`. Das Programm startet als normaler Benutzer. Für direkten Zugriff auf physische Datenträger sind Administratorrechte erforderlich: Nutze dafür in der Anwendung die Schaltfläche „Als Administrator neu starten“. Abbilddateien lassen sich auch ohne Administratorrechte öffnen.
 3. Sobald ein Datenträger Daten verloren hat: sofort keine Dateien mehr darauf speichern, keine Programme installieren und möglichst keine weiteren Schreibzugriffe zulassen.
 4. Bei einem instabilen oder physisch auffälligen Laufwerk zuerst ein sektorweises Abbild auf einem anderen Datenträger erstellen. Bei ungewöhnlichen Geräuschen, wiederholten Verbindungsabbrüchen oder stark zunehmenden Lesefehlern das Laufwerk ausschalten und professionelle Hilfe erwägen.
 
@@ -27,7 +27,14 @@
 - Fragmentierte Dateien können ohne ausreichende Dateisystem-Metadaten unvollständig bleiben. Die vorhandene Fragmentrekonstruktion deckt nur begrenzte Szenarien und ausgewählte Formate ab.
 - Verschlüsselte, beschädigte, komprimierte oder proprietäre Formate können zusätzliche Schlüssel bzw. spezialisierte Parser erfordern.
 - Bei Lesefehlern können Teile einer wiederhergestellten Datei fehlen. Prüfe die Ergebnisberichte und die Datei selbst.
+- Gelöschte Dateien werden nie ohne Vorbehalt als vollständig wiederhergestellt gemeldet. Auch wenn die Cluster als frei markiert sind, können sie nach dem Löschen überschrieben oder vom System geleert worden sein. Diese Dateien erscheinen als „Wiederhergestellt mit Fehlern“ und müssen von dir geprüft werden.
 - Es gibt keine Garantie, dass jede Datei gefunden oder wiederhergestellt werden kann.
+
+## Abbilder und Wiederherstellung: Dateinamen
+
+- Während der Erstellung eines Abbilds und beim Schreiben einer wiederhergestellten Datei trägt die Datei die Endung `.partial`. Erst nach erfolgreichem Abschluss erhält sie ihren endgültigen Namen. Eine `.partial`-Datei ist daher unvollständig.
+- Eine unterbrochene Abbilderstellung kann fortgesetzt werden.
+- Eine vorhandene Abbild-Datei wird nur nach deiner ausdrücklichen Bestätigung ersetzt. Bereits vorhandene wiederhergestellte Dateien werden nie überschrieben, stattdessen erhält die neue Datei einen eindeutigen Namen.
 
 ## Sicherer Umgang
 

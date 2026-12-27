@@ -24,3 +24,5 @@ jobs:
         run: dotnet restore RicoRecovery.slnx
       - name: Run automated tests
         run: dotnet test tests/RicoRecovery.Tests/RicoRecovery.Tests.csproj -c Release --no-restore --logger "console;verbosity=normal"
+      - name: Run UI render tests
+        run: dotnet test tests/RicoRecovery.UiTests/RicoRecovery.UiTests.csproj -c Release --logger "console;verbosity=normal"

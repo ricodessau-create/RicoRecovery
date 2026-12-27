@@ -30,21 +30,25 @@ public sealed class MainViewModel : ObservableObject
         this.state = state;
         isAdministrator = services.Topology.IsAdministrator;
 
-        methodsItem = new NavigationItemViewModel(PageId.ScanMethods, "Scanverfahren", "\uE721", false, "Wähle zuerst einen Datenträger.");
-        progressItem = new NavigationItemViewModel(PageId.ScanProgress, "Scanfortschritt", "\uE916", false, "Es wurde noch kein Scan gestartet.");
-        foundFilesItem = new NavigationItemViewModel(PageId.FoundFiles, "Gefundene Dateien", "\uE8A5", false, "Nach einem Scan verfügbar.");
+        methodsItem = new NavigationItemViewModel(PageId.ScanMethods, "Scanverfahren", "\uE721", false, "Wähle zuerst einen Datenträger.", "2");
+        progressItem = new NavigationItemViewModel(PageId.ScanProgress, "Scanfortschritt", "\uE916", false, "Es wurde noch kein Scan gestartet.", "3");
+        foundFilesItem = new NavigationItemViewModel(PageId.FoundFiles, "Gefundene Dateien", "\uE8A5", false, "Nach einem Scan verfügbar.", "4");
         previewItem = new NavigationItemViewModel(PageId.Preview, "Dateivorschau", "\uE7B3", false, "Wähle zuerst eine Datei aus.");
-        recoveryItem = new NavigationItemViewModel(PageId.Recovery, "Wiederherstellung", "\uE8B7", false, "Wähle wiederherstellbare Dateien aus.");
+        recoveryItem = new NavigationItemViewModel(PageId.Recovery, "Wiederherstellung", "\uE8B7", false, "Wähle wiederherstellbare Dateien aus.", "5");
 
         NavigationItems =
         [
             new NavigationItemViewModel(PageId.Home, "Startseite", "\uE80F", true),
-            new NavigationItemViewModel(PageId.DiskSelection, "Datenträgerauswahl", "\uEDA2", true),
+            new NavigationItemViewModel(PageId.DiskSelection, "Datenträger", "\uEDA2", true, step: "1"),
             methodsItem,
             progressItem,
             foundFilesItem,
             previewItem,
-            recoveryItem,
+            recoveryItem
+        ];
+
+        ToolItems =
+        [
             new NavigationItemViewModel(PageId.Images, "Abbilder", "\uE7F1", true),
             new NavigationItemViewModel(PageId.Logs, "Protokolle", "\uE9D9", true)
         ];
@@ -54,7 +58,7 @@ public sealed class MainViewModel : ObservableObject
             new NavigationItemViewModel(PageId.Settings, "Einstellungen", "\uE713", true)
         ];
 
-        foreach (var item in NavigationItems.Concat(SettingsItems))
+        foreach (var item in AllItems())
         {
             item.PropertyChanged += OnItemChanged;
         }
@@ -71,11 +75,15 @@ public sealed class MainViewModel : ObservableObject
 
     public ObservableCollection<NavigationItemViewModel> SettingsItems { get; }
 
+    public ObservableCollection<NavigationItemViewModel> ToolItems { get; }
+
     public PageViewModel CurrentPage
     {
         get => currentPage;
         private set => SetProperty(ref currentPage, value);
     }
+
+    public bool IsBusy => state.IsBusy;
 
     public string VersionText =>
         $"Version {Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0"}";
@@ -88,6 +96,8 @@ public sealed class MainViewModel : ObservableObject
 
     public string AdminText => isAdministrator ? "Administratorrechte: aktiv" : "Administratorrechte: nicht aktiv";
 
+    private IEnumerable<NavigationItemViewModel> AllItems() => NavigationItems.Concat(ToolItems).Concat(SettingsItems);
+
     private void NavigateTo(PageId page)
     {
         var target = GetPage(page);
@@ -99,7 +109,7 @@ public sealed class MainViewModel : ObservableObject
 
         suppress = true;
 
-        foreach (var item in NavigationItems.Concat(SettingsItems))
+        foreach (var item in AllItems())
         {
             item.IsSelected = item.Page == page;
         }

@@ -16,6 +16,7 @@ public sealed class PreviewViewModel : PageViewModel
 
     private readonly AppState state;
     private readonly PreviewLoader loader = new();
+    private int loadVersion;
     private string status = "Wähle eine Datei aus der Ergebnisliste.";
     private string previewText = string.Empty;
     private string hexDump = string.Empty;
@@ -122,6 +123,7 @@ public sealed class PreviewViewModel : PageViewModel
             return;
         }
 
+        var version = ++loadVersion;
         IsLoading = true;
         Status = "Vorschau wird geladen …";
         PreviewText = string.Empty;
@@ -134,7 +136,12 @@ public sealed class PreviewViewModel : PageViewModel
         try
         {
             using var block = await source.OpenAsync(CancellationToken.None);
-            var content = await loader.LoadAsync(block, entry, PreviewOptions.Default);
+            var content = await Task.Run(() => loader.LoadAsync(block, entry, PreviewOptions.Default));
+
+            if (version != loadVersion)
+            {
+                return;
+            }
 
             KindText = $"{content.Kind} · .{content.Extension} · {content.TotalSize:N0} Bytes";
             PreviewText = content.Text ?? string.Empty;
@@ -162,13 +169,16 @@ public sealed class PreviewViewModel : PageViewModel
                 _ => "Keine Vorschau verfügbar."
             };
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception exception)
         {
             Status = "Vorschau fehlgeschlagen: " + exception.Message;
         }
         finally
         {
-            IsLoading = false;
+            if (version == loadVersion)
+            {
+                IsLoading = false;
+            }
         }
     }
 
@@ -195,7 +205,7 @@ public sealed class PreviewViewModel : PageViewModel
 
             return null;
         }
-        catch (Exception exception) when (exception is IOException or NotSupportedException or InvalidOperationException)
+        catch (Exception exception)
         {
             return "Das Bildformat konnte nicht dargestellt werden: " + exception.Message;
         }

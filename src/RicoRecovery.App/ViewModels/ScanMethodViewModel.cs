@@ -18,6 +18,7 @@ public sealed class ScanMethodViewModel : PageViewModel
     private ScanSource? source;
     private ScanSession? resumable;
     private bool suppress;
+    private int scopeVersion;
 
     public ScanMethodViewModel(AppServices services, AppState state)
         : base("Scanverfahren wählen", "Wähle, wie der Datenträger untersucht werden soll.")
@@ -38,7 +39,7 @@ public sealed class ScanMethodViewModel : PageViewModel
                 "Tiefenscan",
                 "Durchsucht den Datenträger sektorweise nach Dateisignaturen (JPG, PNG, PDF, MP4, ZIP und weitere). Für formatierte oder beschädigte Datenträger.",
                 "\uE721",
-                [new ChipViewModel("Dauer: Stunden", "Neutral"), new ChipViewModel("Dateinamen gehen meist verloren", "Warning")]),
+                [new ChipViewModel("Dauer: Stunden", "Neutral"), new ChipViewModel("Namen gehen oft verloren", "Warning")]),
             new MethodCardViewModel(
                 ScanMethod.PartitionAnalysis,
                 "Partitionsanalyse",
@@ -52,8 +53,18 @@ public sealed class ScanMethodViewModel : PageViewModel
             card.PropertyChanged += OnCardChanged;
         }
 
-        StartCommand = new RelayCommand(Start, () => source is not null);
-        ResumeCommand = new RelayCommand(Resume, () => resumable is not null);
+        state.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(AppState.IsBusy))
+            {
+                resumable = FindResumable();
+                RaiseAll();
+                CommandManager.InvalidateRequerySuggested();
+            }
+        };
+
+        StartCommand = new RelayCommand(Start, () => source is not null && !state.IsBusy);
+        ResumeCommand = new RelayCommand(Resume, () => resumable is not null && !state.IsBusy);
     }
 
     public ObservableCollection<MethodCardViewModel> Methods { get; }
@@ -65,6 +76,8 @@ public sealed class ScanMethodViewModel : PageViewModel
     public ICommand ResumeCommand { get; }
 
     public bool ShowScope => selectedMethod == ScanMethod.DeepScan && Scopes.Count > 1;
+
+    public bool IsBusy => state.IsBusy;
 
     public bool ShowSsdHint => source?.Disk?.IsSolidState == true;
 
@@ -99,16 +112,32 @@ public sealed class ScanMethodViewModel : PageViewModel
         suppress = false;
         selectedMethod = state.PreferredMethod;
 
-        resumable = source is null || state.IsScanRunning
-            ? null
-            : services.Sessions.List().FirstOrDefault(session => session.CanResume && session.SourceKey == source.Key);
+        resumable = FindResumable();
 
         RaiseAll();
         _ = LoadScopesAsync();
     }
 
+    private ScanSession? FindResumable()
+    {
+        if (source is null || state.IsBusy)
+        {
+            return null;
+        }
+
+        try
+        {
+            return services.Sessions.List().FirstOrDefault(session => session.CanResume && session.SourceKey == source.Key);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private async Task LoadScopesAsync()
     {
+        var version = ++scopeVersion;
         Scopes.Clear();
 
         if (source is null)
@@ -128,6 +157,11 @@ public sealed class ScanMethodViewModel : PageViewModel
                 using var block = await source.OpenAsync(CancellationToken.None).ConfigureAwait(true);
                 var table = await PartitionTableReader.ReadAsync(block).ConfigureAwait(true);
 
+                if (version != scopeVersion)
+                {
+                    return;
+                }
+
                 foreach (var partition in table.Partitions)
                 {
                     Scopes.Add(new ScopeOptionViewModel(
@@ -137,7 +171,7 @@ public sealed class ScanMethodViewModel : PageViewModel
                         false));
                 }
             }
-            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+            catch (Exception exception) when (exception is not OutOfMemoryException)
             {
             }
         }
@@ -189,6 +223,7 @@ public sealed class ScanMethodViewModel : PageViewModel
 
     private void RaiseAll()
     {
+        OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(ShowScope));
         OnPropertyChanged(nameof(ShowSsdHint));
         OnPropertyChanged(nameof(SourceText));

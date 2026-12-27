@@ -1,6 +1,7 @@
 <UserControl x:Class="RicoRecovery.App.Views.ImagesView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:RicoRecovery.App.Controls">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="0,0,12,0">
             <TextBlock Text="{Binding Title}" Style="{StaticResource PageTitleText}" />
@@ -47,7 +48,7 @@
                         <TextBlock Text="{Binding PercentText}" Style="{StaticResource BigNumberText}" />
                         <TextBlock Text="{Binding PhaseText}" Style="{StaticResource BodyText}" Foreground="{StaticResource SecondaryTextBrush}" VerticalAlignment="Bottom" Margin="16,0,0,8" />
                     </StackPanel>
-                    <ProgressBar Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" Minimum="0" Maximum="100" Margin="0,12,0,12" />
+                    <controls:SectorMap Percent="{Binding Percent, Mode=OneWay}" Height="62" Margin="0,16,0,16" />
                     <TextBlock Text="{Binding DetailText}" Style="{StaticResource CaptionText}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
@@ -60,11 +61,11 @@
                 <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" />
             </ContentControl>
 
-            <StackPanel Orientation="Horizontal">
+            <WrapPanel>
                 <Button Style="{StaticResource SecondaryButtonLarge}" Command="{Binding OpenAsSourceCommand}" Content="Abbild als Quelle verwenden" />
-                <Button Style="{StaticResource SecondaryButtonLarge}" Margin="12,0,0,0" Command="{Binding RetryBadRangesCommand}" Content="Fehlerhafte Bereiche erneut lesen" />
-                <Button Style="{StaticResource SecondaryButtonLarge}" Margin="12,0,0,0" Command="{Binding OpenImageFileCommand}" Content="Andere Abbilddatei öffnen …" />
-            </StackPanel>
+                <Button Style="{StaticResource SecondaryButtonLarge}" Margin="12,0,0,8" Command="{Binding RetryBadRangesCommand}" Content="Fehlerhafte Bereiche erneut lesen" />
+                <Button Style="{StaticResource SecondaryButtonLarge}" Margin="12,0,0,8" Command="{Binding OpenImageFileCommand}" Content="Andere Abbilddatei öffnen …" />
+            </WrapPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.9.0"
+  #error Die Version muss mit /DAppVersion=x.y.z übergeben werden.
 #endif
 
 [Setup]

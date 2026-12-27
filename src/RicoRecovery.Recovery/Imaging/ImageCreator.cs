@@ -9,11 +9,22 @@ public sealed class ImageCreator
 {
     private const int HashChunkBytes = 1 << 20;
 
+    private const string PartialSuffix = ".partial";
+
+    private const string DiskFullMessage = "Auf dem Zieldatenträger ist nicht genügend Speicherplatz frei. Der Fortschritt bleibt gespeichert, die Abbilderstellung kann mit mehr freiem Platz fortgesetzt werden.";
+
     private readonly IScanLogger? logger;
 
     public ImageCreator(IScanLogger? logger = null)
     {
         this.logger = logger;
+    }
+
+    public static string WorkingPath(string imagePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
+
+        return Path.GetFullPath(imagePath) + PartialSuffix;
     }
 
     public async Task<ImageCreationResult> CreateAsync(
@@ -28,15 +39,29 @@ public sealed class ImageCreator
 
         var effective = Normalize(options ?? ImageCreationOptions.Default);
         var fullPath = Path.GetFullPath(imagePath);
+        var workPath = WorkingPath(fullPath);
         var sectorSize = source.SectorSize;
         var blockSize = Math.Max(sectorSize, effective.BlockSize / sectorSize * sectorSize);
         var badRanges = new List<BadRange>();
         long position = 0;
         var resumed = false;
 
+        PathSecurity.EnsureNoReparsePoints(fullPath);
+        PathSecurity.EnsureNoReparsePoints(workPath);
+
+        if (Directory.Exists(fullPath))
+        {
+            throw new IOException("Der Pfad für das Zielabbild verweist auf ein Verzeichnis statt auf eine Datei.");
+        }
+
+        if (File.Exists(fullPath) && !effective.AllowOverwrite)
+        {
+            throw new IOException("Das Zielabbild existiert bereits und wird nicht überschrieben. Wähle einen anderen Dateinamen oder bestätige das Überschreiben ausdrücklich.");
+        }
+
         if (effective.Resume)
         {
-            var previous = await ImageStateStore.LoadAsync(fullPath, cancellationToken).ConfigureAwait(false);
+            var previous = await ImageStateStore.LoadAsync(workPath, cancellationToken).ConfigureAwait(false);
 
             if (previous is not null
                 && !previous.Completed
@@ -45,8 +70,8 @@ public sealed class ImageCreator
                 && previous.SectorSize == sectorSize
                 && previous.NextOffset > 0
                 && previous.NextOffset <= source.Length
-                && File.Exists(fullPath)
-                && new FileInfo(fullPath).Length == source.Length)
+                && File.Exists(workPath)
+                && new FileInfo(workPath).Length == source.Length)
             {
                 position = previous.NextOffset;
                 badRanges.AddRange(previous.BadRanges);
@@ -61,82 +86,98 @@ public sealed class ImageCreator
             Directory.CreateDirectory(directory);
         }
 
-        EnsureImageDestinationIsNotReparsePoint(fullPath);
+        string? hash = null;
 
-        using var handle = File.OpenHandle(
-            fullPath,
-            resumed ? FileMode.Open : FileMode.Create,
-            FileAccess.ReadWrite,
-            FileShare.Read,
-            FileOptions.Asynchronous);
-
-        if (!resumed)
         {
-            RandomAccess.SetLength(handle, source.Length);
-        }
+            using var handle = File.OpenHandle(
+                workPath,
+                resumed ? FileMode.Open : FileMode.Create,
+                FileAccess.ReadWrite,
+                FileShare.Read,
+                FileOptions.Asynchronous);
 
-        await LogAsync(
-            "Info",
-            resumed
-                ? $"Abbilderstellung fortgesetzt ab Offset {position}: {source.DisplayName}, {source.Length} Bytes."
-                : $"Abbilderstellung gestartet: {source.DisplayName}, {source.Length} Bytes, Sektorgröße {sectorSize}, Ziel {fullPath}.",
-            cancellationToken).ConfigureAwait(false);
-
-        var tracker = new ScanProgressTracker(source.Length);
-        tracker.Advance(position);
-
-        var buffer = ArrayPool<byte>.Shared.Rent(blockSize);
-        var completed = false;
-        var blocksSinceSave = 0;
-
-        try
-        {
-            while (position < source.Length)
+            if (!resumed)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                var length = (int)Math.Min(blockSize, source.Length - position);
-                var attempt = await TryReadAsync(source, position, buffer.AsMemory(0, length), 0, 0, cancellationToken).ConfigureAwait(false);
-
-                if (!attempt.Success)
+                try
                 {
-                    var found = await ReadSectorsAsync(source, position, buffer, length, sectorSize, effective, cancellationToken).ConfigureAwait(false);
-
-                    foreach (var range in found)
-                    {
-                        AddBad(badRanges, range.Offset, (int)range.Length, range.Attempts);
-                    }
+                    RandomAccess.SetLength(handle, source.Length);
                 }
-
-                await RandomAccess.WriteAsync(handle, buffer.AsMemory(0, length), position, cancellationToken).ConfigureAwait(false);
-
-                position += length;
-                tracker.Advance(length);
-                progress?.Report(tracker.Snapshot());
-
-                if (++blocksSinceSave >= effective.ProgressSaveIntervalBlocks)
+                catch (IOException exception) when (IsDiskFull(exception))
                 {
-                    RandomAccess.FlushToDisk(handle);
-                    await SaveStateAsync(fullPath, source, sectorSize, position, false, badRanges, CancellationToken.None).ConfigureAwait(false);
-                    blocksSinceSave = 0;
+                    throw new IOException(DiskFullMessage, exception);
                 }
             }
 
-            completed = true;
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-            RandomAccess.FlushToDisk(handle);
-            await SaveStateAsync(fullPath, source, sectorSize, position, completed, badRanges, CancellationToken.None).ConfigureAwait(false);
+            await LogAsync(
+                "Info",
+                resumed
+                    ? $"Abbilderstellung fortgesetzt ab Offset {position}: {source.DisplayName}, {source.Length} Bytes."
+                    : $"Abbilderstellung gestartet: {source.DisplayName}, {source.Length} Bytes, Sektorgröße {sectorSize}, Ziel {fullPath}.",
+                cancellationToken).ConfigureAwait(false);
+
+            var tracker = new ScanProgressTracker(source.Length);
+            tracker.Advance(position);
+
+            var buffer = ArrayPool<byte>.Shared.Rent(blockSize);
+            var completed = false;
+            var blocksSinceSave = 0;
+
+            try
+            {
+                while (position < source.Length)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    var length = (int)Math.Min(blockSize, source.Length - position);
+                    var attempt = await TryReadAsync(source, position, buffer.AsMemory(0, length), 0, 0, cancellationToken).ConfigureAwait(false);
+
+                    if (!attempt.Success)
+                    {
+                        var found = await ReadSectorsAsync(source, position, buffer, length, sectorSize, effective, cancellationToken).ConfigureAwait(false);
+
+                        foreach (var range in found)
+                        {
+                            AddBad(badRanges, range.Offset, (int)range.Length, range.Attempts);
+                        }
+                    }
+
+                    await RandomAccess.WriteAsync(handle, buffer.AsMemory(0, length), position, cancellationToken).ConfigureAwait(false);
+
+                    position += length;
+                    tracker.Advance(length);
+                    progress?.Report(tracker.Snapshot());
+
+                    if (++blocksSinceSave >= effective.ProgressSaveIntervalBlocks)
+                    {
+                        RandomAccess.FlushToDisk(handle);
+                        await SaveStateAsync(workPath, source, sectorSize, position, false, badRanges, CancellationToken.None).ConfigureAwait(false);
+                        blocksSinceSave = 0;
+                    }
+                }
+
+                completed = true;
+            }
+            catch (IOException exception) when (IsDiskFull(exception))
+            {
+                throw new IOException(DiskFullMessage, exception);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+                RandomAccess.FlushToDisk(handle);
+                await SaveStateAsync(workPath, source, sectorSize, position, false, badRanges, CancellationToken.None).ConfigureAwait(false);
+            }
+
+            if (completed && effective.ComputeHash)
+            {
+                hash = await ComputeHashAsync(handle, source.Length, cancellationToken).ConfigureAwait(false);
+            }
         }
 
-        string? hash = null;
+        File.Move(workPath, fullPath, effective.AllowOverwrite);
 
-        if (effective.ComputeHash)
-        {
-            hash = await ComputeHashAsync(handle, source.Length, cancellationToken).ConfigureAwait(false);
-        }
+        await SaveStateAsync(fullPath, source, sectorSize, source.Length, true, badRanges, CancellationToken.None).ConfigureAwait(false);
+        ImageStateStore.Delete(workPath);
 
         var skipped = badRanges.Sum(range => range.Length);
 
@@ -167,6 +208,9 @@ public sealed class ImageCreator
 
         var effective = Normalize(options ?? ImageCreationOptions.Default);
         var fullPath = Path.GetFullPath(imagePath);
+
+        PathSecurity.EnsureNoReparsePoints(fullPath);
+
         var state = await ImageStateStore.LoadAsync(fullPath, cancellationToken).ConfigureAwait(false);
 
         if (state is null || state.SourceLength != source.Length || state.SectorSize != source.SectorSize || !string.Equals(state.SourceIdentity, source.SourceIdentity, StringComparison.Ordinal) || !File.Exists(fullPath))
@@ -225,24 +269,7 @@ public sealed class ImageCreator
             null);
     }
 
-    private static void EnsureImageDestinationIsNotReparsePoint(string path)
-    {
-        if (!File.Exists(path) && !Directory.Exists(path))
-        {
-            return;
-        }
-
-        var attributes = File.GetAttributes(path);
-        if ((attributes & FileAttributes.ReparsePoint) != 0)
-        {
-            throw new IOException("Das Zielabbild darf kein symbolischer Link oder anderer Reparse Point sein. Wähle eine normale Datei auf einem separaten Datenträger.");
-        }
-
-        if ((attributes & FileAttributes.Directory) != 0)
-        {
-            throw new IOException("Der Pfad für das Zielabbild verweist auf ein Verzeichnis statt auf eine Datei.");
-        }
-    }
+    private static bool IsDiskFull(IOException exception) => (exception.HResult & 0xFFFF) is 112 or 39;
 
     private static ImageCreationOptions Normalize(ImageCreationOptions options)
     {
